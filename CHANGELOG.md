@@ -1,6 +1,6 @@
 # Changelog
 
-## [2.6.0] - Unreleased
+## [2.6.0] - 2026-12-15
 
 aib 1.10.0(1.9.0 작업 포함)과 함께: 배럭을 만들 때 정한 목적·완료 기준·실행 전 승인이 Claude와 Codex 모두에게 가고, 두 세션에서 같은 교정을 받으면 사용자가 규칙으로 채택합니다. 설계는 ai-barracks의 [docs/rfcs/v1.9-working-style.md](https://github.com/ai-barracks/ai-barracks/blob/main/docs/rfcs/v1.9-working-style.md) §8. 앱은 aib의 JSON을 보여 주고 고른 값을 aib에 넘길 뿐, 배럭 파일을 직접 조립하지 않습니다(CLI와 결과가 같음). 새 기능은 aib 1.10.0이 필요하고(1.9.0은 따로 출시되지 않음), 옛 aib에서는 aib가 "Unknown option"으로 거절한 것을 보고 이전 방식(init + sync)으로 돌아가거나 업데이트를 안내합니다.
 
@@ -20,8 +20,8 @@ aib 1.10.0(1.9.0 작업 포함)과 함께: 배럭을 만들 때 정한 목적·�
 - **Rules 사이드바 배지**: 새 규칙 후보 수(정비 큐의 "규칙 후보"와 같은 값).
 - **정비 큐 "프로토콜 파일 빠짐"**: GROWTH.md가 없거나 aib_version이 `{{AIB_VERSION}}` 그대로인 배럭(이때는 버전 차이 항목을 내지 않음).
 - 자체 검사: BS-01a(aib JSON 해석, 1.10 doctor의 recall 포함·init 옵션 → 플래그·옛 aib 판별), BS-01b(실제 aib로 옵션 배럭 만들기 → SOUL·agent.yaml·plan mode, 등록은 파일 무변경), RC-01a(규칙 후보 해석·채택 줄 = aib·경고·정비 항목), AP-01a(approval 읽기 = aib의 sed, Codex 확인은 배럭마다 한 번), DC-02a(SOUL·agent.yaml 폼), HS-05a(Corrections), HS-06a(Done·Check 읽기·칩 문구). JSON 예시는 aib 1.9.0의 실제 출력.
-- **확인 범위**: macOS에서 빌드·실행하지 않았음. Linux Swift 6.2로 모든 소스 구문 검사, 그리고 Foundation만 쓰는 부분(BS-01a·RC-01a·AP-01a·DC-02a·HS-05a·HS-06a)을 macOS 전용 코드 자리에 대역을 두고 실행해 통과. 화면, BS-01b, 실제 Codex·Claude 시작은 맥에서 확인해야 함.
-- **macOS에서 찾아 고친 것**(2026-12-15, 첫 macOS 빌드): 빈 슬롯의 승인 배지 줄이 버튼 묶음과 그 `.controlSize`·`.disabled` 사이에 끼어 컴파일되지 않던 것, 그리고 1.9 전 SOUL·agent.yaml에 새 항목이 없음을 "막힘"으로 보던 예전 자체 검사 GR-01b·YM-01b(앱은 DC-02a대로 "없음"으로 처리 — 검사 기대값만 낡음). 고친 뒤 개발 빌드 전체 274 pass / 0 fail. 출시 빌드 검사, BS-01b, 화면, 실제 Claude·Codex 시작은 남음.
+- **확인 범위**: 처음에는 Linux Swift 6.2로 모든 소스 구문 검사, 그리고 Foundation만 쓰는 부분(BS-01a·RC-01a·AP-01a·DC-02a·HS-05a·HS-06a)을 macOS 전용 코드 자리에 대역을 두고 실행해 통과. 출시 빌드의 macOS 검증 결과는 [docs/RELEASE.md](docs/RELEASE.md).
+- **macOS에서 찾아 고친 것**(2026-12-15, 첫 macOS 빌드): 빈 슬롯의 승인 배지 줄이 버튼 묶음과 그 `.controlSize`·`.disabled` 사이에 끼어 컴파일되지 않던 것, 그리고 1.9 전 SOUL·agent.yaml에 새 항목이 없음을 "막힘"으로 보던 예전 자체 검사 GR-01b·YM-01b(앱은 DC-02a대로 "없음"으로 처리 — 검사 기대값만 낡음). 고친 뒤 개발 빌드 전체 274 pass / 0 fail. 출시 빌드 검증은 아래 확인 범위.
 
 ## [2.5.2] - 2026-12-10
 
