@@ -15,9 +15,12 @@ aib 1.9.0과 함께: 배럭을 만들 때 정한 목적·완료 기준·실행 �
 - **실행 전 승인 표시**: 에이전트 막대·빈 슬롯·새 에이전트 시트에 배럭의 approval 배지. `all` 배럭에서는 권한 건너뛰기를 끄고 잠금(aib도 거절함). Claude는 aib가 plan mode로 시작하고, Codex는 plan mode를 기본으로 켜는 공식 설정이 없어 세션 시작 안내로만 전한다는 확인을 배럭마다 한 번 묻고 시작. Inspector에 목적과 실행 전 승인.
 - **SOUL·agent.yaml 폼**: SOUL에 Purpose와 Done Criteria(템플릿 자리표시 "(미정 — …)"는 빈 칸으로 보임), agent.yaml에 approval 선택. 1.9.0 전 배럭처럼 섹션·키가 없으면 막지 않고 "aib sync가 추가합니다"라고 알려 줌. approval 줄의 주석은 남김.
 - **History의 Corrections**: 세션 기록의 `## Corrections`(교정 요지 `조건: … / 행동: …`)를 Decisions 다음에 보여 줌(서식 주석 제외).
+- **Done·Check 칩**(에이전트 목록·History 목록과 세션 머리): 세션 파일 머리말의 `- **Done**:`(완료 기준, 마우스를 올리면 문장)과 `- **Check**: <방법> → 통과|실패|생략: 사유|미실시`의 결과를 작은 칩으로. aib 종료 검사와 같은 규칙으로 읽음(머리말에서만, 한 번만 적힌 것, 마지막 "→" 뒤). 실행 중에는 결과가 없어도 "Check 전"(결과는 턴마다가 아니라 작업 끝에 적으므로), 끝난 세션에 결과가 없으면 주황 "Check 없음"(aib의 CHECK_MISSING 경고와 같음). 결과는 에이전트가 적은 것이라는 점을 말풍선에 적음. Codex 설계안이 Stop hook으로 모델에게 다시 시키려던 확인을 화면이 맡음.
+- **계획 승인·질문 대기 🟠**: aib 1.10이 Claude의 계획 승인(`ExitPlanMode`)과 질문(`AskUserQuestion`) 대기를 `blocked`로 기록하므로, approval `all` 배럭의 첫 멈춤이 앱 변경 없이 "입력 대기"(주황)로 보임.
+- **Rules 사이드바 배지**: 새 규칙 후보 수(정비 큐의 "규칙 후보"와 같은 값).
 - **정비 큐 "프로토콜 파일 빠짐"**: GROWTH.md가 없거나 aib_version이 `{{AIB_VERSION}}` 그대로인 배럭(이때는 버전 차이 항목을 내지 않음).
-- 자체 검사: BS-01a(aib JSON 해석, 1.10 doctor의 recall 포함·init 옵션 → 플래그·옛 aib 판별), BS-01b(실제 aib로 옵션 배럭 만들기 → SOUL·agent.yaml·plan mode, 등록은 파일 무변경), RC-01a(규칙 후보 해석·채택 줄 = aib·경고·정비 항목), AP-01a(approval 읽기 = aib의 sed, Codex 확인은 배럭마다 한 번), DC-02a(SOUL·agent.yaml 폼), HS-05a(Corrections). JSON 예시는 aib 1.9.0의 실제 출력.
-- **확인 범위**: macOS에서 빌드·실행하지 않았음. Linux Swift 6.2로 모든 소스 구문 검사, 그리고 Foundation만 쓰는 부분(BS-01a·RC-01a·AP-01a·DC-02a·HS-05a)을 macOS 전용 코드 자리에 대역을 두고 실행해 통과. 화면, BS-01b, 실제 Codex·Claude 시작은 맥에서 확인해야 함.
+- 자체 검사: BS-01a(aib JSON 해석, 1.10 doctor의 recall 포함·init 옵션 → 플래그·옛 aib 판별), BS-01b(실제 aib로 옵션 배럭 만들기 → SOUL·agent.yaml·plan mode, 등록은 파일 무변경), RC-01a(규칙 후보 해석·채택 줄 = aib·경고·정비 항목), AP-01a(approval 읽기 = aib의 sed, Codex 확인은 배럭마다 한 번), DC-02a(SOUL·agent.yaml 폼), HS-05a(Corrections), HS-06a(Done·Check 읽기·칩 문구). JSON 예시는 aib 1.9.0의 실제 출력.
+- **확인 범위**: macOS에서 빌드·실행하지 않았음. Linux Swift 6.2로 모든 소스 구문 검사, 그리고 Foundation만 쓰는 부분(BS-01a·RC-01a·AP-01a·DC-02a·HS-05a·HS-06a)을 macOS 전용 코드 자리에 대역을 두고 실행해 통과. 화면, BS-01b, 실제 Codex·Claude 시작은 맥에서 확인해야 함.
 
 ## [2.5.2] - 2026-12-10
 

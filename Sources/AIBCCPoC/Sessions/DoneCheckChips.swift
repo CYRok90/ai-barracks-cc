@@ -1,0 +1,40 @@
+import SwiftUI
+
+/// Done·Check as two small chips (RFC v1.9 §8.7): "Done" (the criterion on
+/// hover) and the Check result, in the agent list and History.
+struct DoneCheckChips: View {
+    let check: DoneCheck
+    let ended: Bool
+
+    var body: some View {
+        if !check.isEmpty {
+            HStack(spacing: 4) {
+                if let done = check.done {
+                    chip("Done", color: Tokens.textSecondary).help("완료 기준: \(done)")
+                }
+                chip(check.label(ended: ended), color: color).help(check.help(ended: ended))
+            }
+        }
+    }
+
+    private var color: Color {
+        switch check.tone(ended: ended) {
+        case .passed: Tokens.green
+        case .failed: Tokens.red
+        case .attention: Tokens.orange
+        case .neutral: Tokens.textSecondary
+        case .pending: Tokens.textTertiary
+        }
+    }
+
+    private func chip(_ text: String, color: Color) -> some View {
+        Text(text)
+            .font(Tokens.Font.meta)
+            .foregroundStyle(color)
+            .padding(.horizontal, 5)
+            .padding(.vertical, 1)
+            .overlay(RoundedRectangle(cornerRadius: 4).strokeBorder(color.opacity(0.5)))
+            .lineLimit(1)
+            .fixedSize()
+    }
+}

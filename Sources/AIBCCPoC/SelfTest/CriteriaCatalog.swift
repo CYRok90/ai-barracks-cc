@@ -169,6 +169,7 @@ enum CriteriaCatalog {
         .init(id: "AP-01", title: "실행 전 승인 all: Claude plan mode·건너뛰기 끔, Codex는 안내만", blocking: false, requires: ["AP-01a"]),
         .init(id: "DC-02", title: "SOUL Purpose·Done Criteria, agent.yaml approval 폼 편집", blocking: false, requires: ["DC-02a"]),
         .init(id: "HS-05", title: "기록: Corrections(교정 요지)", blocking: false, requires: ["HS-05a"]),
+        .init(id: "HS-06", title: "기록·에이전트 목록: Done·Check 칩", blocking: false, requires: ["HS-06a"]),
     ]
 
     /// Reproduction suites for observations that never became bugs (run

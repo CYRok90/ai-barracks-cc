@@ -5,7 +5,7 @@ import Foundation
 /// the app reads aib's results and never assembles the barrack itself.
 @MainActor
 enum WorkingStyleTests {
-    static func run() -> [TestResult] { [setupJSON(), ruleCandidates(), approval(), documents(), corrections()] }
+    static func run() -> [TestResult] { [setupJSON(), ruleCandidates(), approval(), documents(), corrections(), doneCheck()] }
 
     static let initPreview = ###"{"schema":1,"kind":"init","target":"/t/b1","barrack_exists":false,"files":[{"action":"create","path":".claude/settings.json"},{"action":"create","path":"SOUL.md"},{"action":"create","path":"agent.yaml"}],"summary":{"create":3,"update":0,"keep":0},"soul":{"done_criteria":["쿼리 결과를 확인했다"],"purpose":"데이터 파이프라인 운영"},"agent":{"description":"데이터 파이프라인 운영","approval":"all"},"claude_settings":{"permissions":{"defaultMode":"plan"},"autoMemoryEnabled":false},"claude_settings_changed":true,"growth_policy":{"current":"corrections","after":"corrections","update_available":false},"prompt_preview":{"policy_line":"[AIB POLICY] 실행 전 승인: 모든 실행 요청 (agent.yaml approval: all)","protocol":"## 새 작업을 받을 때\n1. …"}}"###
     static let syncPreview = #"{"schema":1,"kind":"sync","target":"/t/old","barrack_exists":true,"files":[{"action":"update","path":"CLAUDE.md"},{"action":"keep","path":"GROWTH.md"},{"action":"create","path":"docs/growth-protocol.md"}],"summary":{"create":1,"update":1,"keep":1},"soul":{"done_criteria":[],"purpose":null},"agent":{"description":"","approval":"risky"},"claude_settings":null,"claude_settings_changed":false,"growth_policy":{"current":"legacy","after":"legacy","update_available":true},"prompt_preview":{"policy_line":"[AIB POLICY] 실행 전 승인: 위험한 작업만","protocol":""}}"#
@@ -188,5 +188,50 @@ enum WorkingStyleTests {
         let pass = got == ["[10:00] 조건: 커밋할 때 / 행동: 테스트를 먼저 돌린다 (→ 테스트 실행)"]
         return .make("HS-05a", "기록: Corrections(교정 요지) 섹션 — 서식 주석 제외", status: pass ? .pass : .fail, cause: .app,
                      evidence: ["got": got.joined(separator: " | ")], startedAt: start)
+    }
+
+    /// HS-06a: Done·Check chips read the header as aib's end check does —
+    /// header only, the field once, the result after the last "→".
+    static func doneCheck() -> TestResult {
+        let start = ContinuousClock.now
+        var failures: [String] = []
+        func header(_ done: String, _ check: String, after: String = "") -> String {
+            "# Session: claude-1\n- **Task**: t\n- **Done**: \(done)\n\(check)\n\n## Log\n- [10:00] x\n\(after)"
+        }
+        func expect(_ name: String, _ text: String, done: String?, method: String?, result: DoneCheck.Result?, evidence: String?) {
+            let got = DoneCheck.read(text)
+            let want = DoneCheck(done: done, method: method, result: result, evidence: evidence)
+            if got != want { failures.append("\(name): \(got)") }
+        }
+        let template = header("(pending)", "- **Check**: (pending)")
+        if !DoneCheck.read(template).isEmpty { failures.append("template not empty") }
+        expect("pass", header("테스트 통과", "- **Check**: swift test → 통과 (12/12)"),
+               done: "테스트 통과", method: "swift test", result: .passed, evidence: "(12/12)")
+        expect("arrow in method", header("d", "- **Check**: a → b 비교 → 실패: 한 건 다름"),
+               done: "d", method: "a → b 비교", result: .failed, evidence: "한 건 다름")
+        expect("skipped", header("d", "- **Check:** 문서 → 생략: 문서만 바꿈"),
+               done: "d", method: "문서", result: .skipped, evidence: "문서만 바꿈")
+        expect("not run", header("d", "- **Check**: 수동 확인 → 미실시"),
+               done: "d", method: "수동 확인", result: .notRun, evidence: nil)
+        expect("other", header("d", "- **Check**: 눈으로 → 부분 확인"),
+               done: "d", method: "눈으로", result: .other("부분 확인"), evidence: nil)
+        expect("pending result", header("d", "- **Check**: 빌드 → (pending)"),
+               done: "d", method: "빌드", result: nil, evidence: nil)
+        expect("method only", header("d", "- **Check**: 빌드"),
+               done: "d", method: "빌드", result: nil, evidence: nil)
+        expect("twice is ambiguous", header("d", "- **Check**: a → 통과\n- **Check**: b → 실패"),
+               done: "d", method: nil, result: nil, evidence: nil)
+        expect("log line is not the field", header("d", "", after: "- **Check**: x → 통과\n"),
+               done: "d", method: nil, result: nil, evidence: nil)
+        expect("fenced example is not the field", header("d", "```\n- **Check**: x → 통과\n```"),
+               done: "d", method: nil, result: nil, evidence: nil)
+        let open = DoneCheck(done: "d", method: "빌드", result: nil, evidence: nil)
+        if open.label(ended: false) != "Check 전" || open.tone(ended: false) != .pending { failures.append("running label") }
+        if open.label(ended: true) != "Check 없음" || open.tone(ended: true) != .attention { failures.append("ended label") }
+        let passed = DoneCheck(done: nil, method: nil, result: .passed, evidence: nil)
+        if passed.label(ended: true) != "Check 통과" || passed.tone(ended: true) != .passed { failures.append("passed label") }
+        return .make("HS-06a", "기록·에이전트 목록: Done·Check 칩 = aib 종료 검사 읽기(머리말만, 한 번, 마지막 → 뒤)",
+                     status: failures.isEmpty ? .pass : .fail, cause: .app,
+                     evidence: ["failures": failures.joined(separator: " | ")], startedAt: start)
     }
 }
