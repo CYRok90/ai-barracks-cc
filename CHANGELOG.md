@@ -5,6 +5,7 @@
 aib 1.9.0과 함께: 배럭을 만들 때 정한 목적·완료 기준·실행 전 승인이 Claude와 Codex 모두에게 가고, 두 세션에서 같은 교정을 받으면 사용자가 규칙으로 채택합니다. 설계는 ai-barracks의 [docs/rfcs/v1.9-working-style.md](https://github.com/ai-barracks/ai-barracks/blob/main/docs/rfcs/v1.9-working-style.md) §8. 앱은 aib의 JSON을 보여 주고 고른 값을 aib에 넘길 뿐, 배럭 파일을 직접 조립하지 않습니다(CLI와 결과가 같음). 새 기능은 aib 1.9.0이 필요하고, 옛 aib에서는 aib가 "Unknown option"으로 거절한 것을 보고 이전 방식(init + sync)으로 돌아가거나 업데이트를 안내합니다.
 
 - **새 배럭 기본값**(첫 실행 한 번, 설정 → "새 배럭 기본값", ⌘K): 실행 전 승인(위험한 작업만 / 모든 실행 요청)과 Claude 자동 메모리(유지 / 새 배럭에서 끄기)를 `aib defaults set`으로 `~/.aib/defaults.json`에 저장. 이 Mac에서 새로 만드는 배럭에만 적용되고 기존 배럭은 그대로. 아래에 `aib doctor --json`의 설치 상태(aib 버전·경로, Claude·Codex, 훅, Claude 자동 메모리 켜짐과 그 출처, Codex 메모리)를 보여 줌. 기본값이 이미 저장돼 있거나 aib가 이 명령을 모르면 첫 실행에 띄우지 않음.
+- **새 요청마다 관련 기록 찾기 스위치**(aib 1.10, 실험 E4 — [docs/EXPERIMENTS.md](docs/EXPERIMENTS.md)): 첫 실행 시트의 "이 Mac의 모든 배럭 · 실험" 칸. `aib defaults set recall on|off`로 저장하고, aib가 `doctor --json`에 `recall`을 알려 줄 때(1.10부터)만 보임. `AIB_RECALL` 환경 변수가 앞서면 상태 줄에 알려 줌.
 - **배럭 추가 시트**: 폴더에 따라 셋 중 하나.
   - 새 폴더: 목적 한 줄, 완료 기준(줄마다 하나), 실행 전 승인, Claude 자동 메모리를 정하고 `aib init --dry-run --json`의 미리보기(만들고 바꿀 파일, SOUL Purpose·Done Criteria, agent.yaml approval, 배럭 `.claude/settings.json`, 세션 시작 때 에이전트가 받는 `[AIB POLICY]` 줄과 "새 작업을 받을 때" 블록)를 본 뒤 "배럭 만들기"(`aib init --purpose … --done … --approval … --claude-memory …`).
   - 이미 배럭인 폴더: "목록에 등록"(`aib barracks add --json`) — 프로젝트 파일을 바꾸지 않고, 목적·승인과 그 값을 어디서 읽었는지 보여 줌. 바꿀 것이 있으면 `aib sync --dry-run --json` 차이와 GROWTH.md 정책 갱신 선택을 보여 주고 "이대로 동기화".
@@ -15,7 +16,7 @@ aib 1.9.0과 함께: 배럭을 만들 때 정한 목적·완료 기준·실행 �
 - **SOUL·agent.yaml 폼**: SOUL에 Purpose와 Done Criteria(템플릿 자리표시 "(미정 — …)"는 빈 칸으로 보임), agent.yaml에 approval 선택. 1.9.0 전 배럭처럼 섹션·키가 없으면 막지 않고 "aib sync가 추가합니다"라고 알려 줌. approval 줄의 주석은 남김.
 - **History의 Corrections**: 세션 기록의 `## Corrections`(교정 요지 `조건: … / 행동: …`)를 Decisions 다음에 보여 줌(서식 주석 제외).
 - **정비 큐 "프로토콜 파일 빠짐"**: GROWTH.md가 없거나 aib_version이 `{{AIB_VERSION}}` 그대로인 배럭(이때는 버전 차이 항목을 내지 않음).
-- 자체 검사: BS-01a(aib JSON 해석·init 옵션 → 플래그·옛 aib 판별), BS-01b(실제 aib로 옵션 배럭 만들기 → SOUL·agent.yaml·plan mode, 등록은 파일 무변경), RC-01a(규칙 후보 해석·채택 줄 = aib·경고·정비 항목), AP-01a(approval 읽기 = aib의 sed, Codex 확인은 배럭마다 한 번), DC-02a(SOUL·agent.yaml 폼), HS-05a(Corrections). JSON 예시는 aib 1.9.0의 실제 출력.
+- 자체 검사: BS-01a(aib JSON 해석, 1.10 doctor의 recall 포함·init 옵션 → 플래그·옛 aib 판별), BS-01b(실제 aib로 옵션 배럭 만들기 → SOUL·agent.yaml·plan mode, 등록은 파일 무변경), RC-01a(규칙 후보 해석·채택 줄 = aib·경고·정비 항목), AP-01a(approval 읽기 = aib의 sed, Codex 확인은 배럭마다 한 번), DC-02a(SOUL·agent.yaml 폼), HS-05a(Corrections). JSON 예시는 aib 1.9.0의 실제 출력.
 - **확인 범위**: macOS에서 빌드·실행하지 않았음. Linux Swift 6.2로 모든 소스 구문 검사, 그리고 Foundation만 쓰는 부분(BS-01a·RC-01a·AP-01a·DC-02a·HS-05a)을 macOS 전용 코드 자리에 대역을 두고 실행해 통과. 화면, BS-01b, 실제 Codex·Claude 시작은 맥에서 확인해야 함.
 
 ## [2.5.2] - 2026-12-10

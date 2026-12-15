@@ -5,11 +5,14 @@ import SwiftUI
 /// file the CLI's first `aib init` asks about too — and what is installed
 /// (`aib doctor --json`). Existing barracks keep their own settings.
 /// Shown once, when aib has no saved defaults; Settings › 새 배럭 기본값
-/// opens it again.
+/// opens it again. With aib 1.10 it also holds the recall switch, which is
+/// not a new-barrack value: it applies to every barrack on this Mac at the
+/// next request (an experiment, off by default).
 struct FirstRunSheet: View {
     @Environment(\.dismiss) private var dismiss
     @State private var approval: Approval = .risky
     @State private var claudeMemory = "keep"
+    @State private var recall = "off"
     @State private var defaults: AibDefaults?
     @State private var doctor: AibDoctor?
     @State private var loading = true
@@ -38,9 +41,19 @@ struct FirstRunSheet: View {
                     }
                     Text("반복 교정: 같은 취지의 교정이 두 세션에서 나오면 규칙 후보가 됩니다(고정 — 배럭마다 기준이 다르면 팀 규칙이 갈립니다).")
                         .font(Tokens.Font.meta).foregroundStyle(Tokens.textTertiary)
+                    if recallSupported {
+                        Section("이 Mac의 모든 배럭 · 실험") {
+                            Picker("새 요청마다 관련 기록 찾기", selection: $recall) {
+                                Text("끔").tag("off")
+                                Text("켬").tag("on")
+                            }
+                            Text("요청과 말이 겹치는 wiki·RULES·다른 세션의 결정·막힘·교정을 최대 3개(1200자) 에이전트에게 참고로 줍니다. 짧은 후속 지시와 앱이 보내는 고정 문장은 건너뜁니다. 다음 요청부터 적용 · aib recall stats")
+                                .font(Tokens.Font.meta).foregroundStyle(Tokens.textTertiary)
+                        }
+                    }
                 }
                 .formStyle(.grouped)
-                .frame(height: 210)
+                .frame(height: recallSupported ? 330 : 210)
             }
             if let doctor { status(doctor) }
             if let error { Text(error).font(Tokens.Font.meta).foregroundStyle(Tokens.red) }
@@ -65,6 +78,7 @@ struct FirstRunSheet: View {
             if let defaults {
                 approval = defaults.approval
                 claudeMemory = defaults.claudeMemory
+                recall = defaults.recall == "on" ? "on" : "off"
             }
             loading = false
         }
@@ -82,6 +96,9 @@ struct FirstRunSheet: View {
                  "\(doctor.claudeAutoMemory.source) · 켜져 있으면 교정이 RULES.md 대신 이 Mac에 쌓일 수 있습니다")
             line(!doctor.codexMemories.enabled, "Codex Memories \(doctor.codexMemories.enabled ? "켜짐" : "꺼짐")",
                  doctor.codexMemories.enabled ? "Codex 홈 전체가 공유 — 배럭 A의 학습이 배럭 B로 섞입니다" : doctor.codexMemories.source)
+            if let recall = doctor.recall, recall.source == "env" {
+                line(true, "관련 기록 찾기 \(recall.enabled ? "켜짐" : "꺼짐")", "AIB_RECALL 환경 변수가 이 설정보다 앞섭니다")
+            }
         }
         .font(Tokens.Font.meta)
     }
@@ -98,13 +115,19 @@ struct FirstRunSheet: View {
         saving = true
         let ok = await AibSetup.setDefault("approval", approval.rawValue)
         let memory = await AibSetup.setDefault("claude_memory", claudeMemory)
+        var recalled = true
+        if recallSupported { recalled = await AibSetup.setDefault("recall", recall) }
         saving = false
-        if ok && memory {
+        if ok && memory && recalled {
             finish()
         } else {
             error = "저장하지 못했습니다 — 터미널에서 aib defaults set approval \(approval.rawValue)"
         }
     }
+
+    /// aib 1.10 reports the switch in `doctor --json`; 1.9.0 accepts the key
+    /// but has nothing behind it, so the sheet shows it only from 1.10.
+    private var recallSupported: Bool { doctor?.recall != nil }
 
     private func finish() {
         UserDefaults.standard.set(true, forKey: AppSettings.firstRunShownKey)

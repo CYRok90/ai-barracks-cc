@@ -38,8 +38,14 @@ enum WorkingStyleTests {
         let unversioned = #"{"approval":"risky","recall":"off","claude_memory":"keep","file":"/f","saved":false}"#
         if AibJSON.parse(unversioned, as: AibDefaults.self) != nil { failures.append("JSON without schema accepted") }
         if let d = AibJSON.parse(doctor, as: AibDoctor.self) {
-            if d.clients.codex != nil || d.clients.claude?.version != "2.1.0" || !d.claudeAutoMemory.enabled { failures.append("doctor values") }
+            if d.clients.codex != nil || d.clients.claude?.version != "2.1.0" || !d.claudeAutoMemory.enabled || d.recall != nil {
+                failures.append("doctor values")
+            }
         } else { failures.append("doctor decode") }
+        let doctor110 = doctor.dropLast() + #","recall":{"enabled":true,"source":"defaults"}}"#
+        if AibJSON.parse(String(doctor110), as: AibDoctor.self)?.recall != AibDoctor.Recall(enabled: true, source: "defaults") {
+            failures.append("doctor 1.10 recall")
+        }
         let options = InitOptions(purpose: " p ", done: ["a", " ", "b"], approval: .all, claudeMemory: "off")
         if options.arguments != ["--purpose", "p", "--done", "a", "--done", "b", "--approval", "all", "--claude-memory", "off"] {
             failures.append("arguments \(options.arguments)")
@@ -53,7 +59,7 @@ enum WorkingStyleTests {
         }
         let old = BarrackAdmin.Failure(output: "\u{1B}[0;31m[ERR]\u{1B}[0m Unknown option: --purpose", status: 1)
         if !old.isOldAib || BarrackAdmin.Failure(output: "Not a folder: /x", status: 1).message != "Not a folder: /x" { failures.append("failure text") }
-        return .make("BS-01a", "배럭 설정(aib 1.9.0 JSON): init·sync 미리보기, barracks add, defaults, doctor 해석 · init 옵션 → 플래그 · 옛 aib 판별",
+        return .make("BS-01a", "배럭 설정(aib 1.9.0 JSON): init·sync 미리보기, barracks add, defaults, doctor(1.10 recall 포함) 해석 · init 옵션 → 플래그 · 옛 aib 판별",
                      status: failures.isEmpty ? .pass : .fail, cause: .app,
                      evidence: ["failures": failures.joined(separator: " | ")], startedAt: start)
     }

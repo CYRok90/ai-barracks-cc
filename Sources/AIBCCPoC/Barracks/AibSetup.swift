@@ -94,14 +94,18 @@ struct AibDoctor: Decodable, Equatable, Sendable {
         enum CodingKeys: String, CodingKey { case enabled, source, memoryMD = "memory_md", loadedBytes = "loaded_bytes" }
     }
     struct CodexMemories: Decodable, Equatable, Sendable { let enabled: Bool; let source: String }
+    /// aib 1.10 (experiment): records that overlap a new request, for every
+    /// barrack on this Mac. Absent before 1.10 — the sheet then hides the switch.
+    struct Recall: Decodable, Equatable, Sendable { let enabled: Bool; let source: String }
 
     let aib: Version
     let clients: Clients
     let hooks: Hooks
     let claudeAutoMemory: ClaudeMemory
     let codexMemories: CodexMemories
+    let recall: Recall?
     enum CodingKeys: String, CodingKey {
-        case aib, clients, hooks, claudeAutoMemory = "claude_auto_memory", codexMemories = "codex_memories"
+        case aib, clients, hooks, recall, claudeAutoMemory = "claude_auto_memory", codexMemories = "codex_memories"
     }
 }
 
