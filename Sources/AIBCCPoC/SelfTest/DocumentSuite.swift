@@ -282,7 +282,10 @@ struct DocumentSuite {
         if GrowthDocument.blocked(twoTables).map(\.field) != [.decisionTable] || !GrowthDocument.blocked(rich).isEmpty {
             failures.append("blocked preflight")
         }
-        if !SoulDocument.blocked(DocumentSuite.richSoul).isEmpty || !RulesDocument.blocked(DocumentSuite.richRules).isEmpty
+        // A SOUL.md from before aib 1.9.0 has no Purpose / Done Criteria: reported as absent (DC-02a), not blocked.
+        let soulBlocked = SoulDocument.blocked(DocumentSuite.richSoul)
+            .filter { !(SoulDocument.addedFields.contains($0.field) && $0.reason == .sectionNotFound) }
+        if !soulBlocked.isEmpty || !RulesDocument.blocked(DocumentSuite.richRules).isEmpty
             || RulesDocument.blocked("## Must Always\n- a\nprose\n- b\n").map(\.field) != [.mustAlways, .mustNever, .learned] {
             failures.append("blocked preflight soul/rules")
         }
@@ -359,7 +362,9 @@ struct DocumentSuite {
             if case let .failure(got) = patched(raw, change), got == want { continue }
             failures.append("fail closed \(want.reason)")
         }
-        if !AgentYamlDocument.blocked(rich).isEmpty || base.aibVersion != "1.1" { failures.append("blocked rich") }
+        // An agent.yaml from before aib 1.9.0 has no approval key: reported as absent (DC-02a), not blocked.
+        let yamlBlocked = AgentYamlDocument.blocked(rich).filter { !($0.field == .approval && $0.reason == .keyNotFound) }
+        if !yamlBlocked.isEmpty || base.aibVersion != "1.1" { failures.append("blocked rich") }
         return check("YM-01b", "agent.yaml 패치 = v1(주석·따옴표 유지, fallback 삽입·삭제, 모호하면 실패) + v1 YAML 손상 4건 수정", failures, start)
     }
 

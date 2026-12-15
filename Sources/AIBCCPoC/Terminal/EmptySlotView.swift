@@ -23,9 +23,9 @@ struct EmptySlotView: View {
                 HStack(spacing: Tokens.Spacing.s) { buttons }
                 VStack(spacing: Tokens.Spacing.s) { buttons }
             }
-            if isOnly, workspace.selectedBarrack != nil { ApprovalBadge(approval: workspace.selectedApproval) }
             .controlSize(isOnly ? .regular : .small)
             .disabled(workspace.selectedBarrack == nil)
+            if isOnly, workspace.selectedBarrack != nil { ApprovalBadge(approval: workspace.selectedApproval) }
         }
         .padding(Tokens.Spacing.m)
         .frame(minWidth: 0, maxWidth: .infinity, minHeight: 0, maxHeight: .infinity)
