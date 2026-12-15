@@ -2,7 +2,7 @@
 
 ## [2.6.0] - Unreleased
 
-aib 1.9.0과 함께: 배럭을 만들 때 정한 목적·완료 기준·실행 전 승인이 Claude와 Codex 모두에게 가고, 두 세션에서 같은 교정을 받으면 사용자가 규칙으로 채택합니다. 설계는 ai-barracks의 [docs/rfcs/v1.9-working-style.md](https://github.com/ai-barracks/ai-barracks/blob/main/docs/rfcs/v1.9-working-style.md) §8. 앱은 aib의 JSON을 보여 주고 고른 값을 aib에 넘길 뿐, 배럭 파일을 직접 조립하지 않습니다(CLI와 결과가 같음). 새 기능은 aib 1.9.0이 필요하고, 옛 aib에서는 aib가 "Unknown option"으로 거절한 것을 보고 이전 방식(init + sync)으로 돌아가거나 업데이트를 안내합니다.
+aib 1.10.0(1.9.0 작업 포함)과 함께: 배럭을 만들 때 정한 목적·완료 기준·실행 전 승인이 Claude와 Codex 모두에게 가고, 두 세션에서 같은 교정을 받으면 사용자가 규칙으로 채택합니다. 설계는 ai-barracks의 [docs/rfcs/v1.9-working-style.md](https://github.com/ai-barracks/ai-barracks/blob/main/docs/rfcs/v1.9-working-style.md) §8. 앱은 aib의 JSON을 보여 주고 고른 값을 aib에 넘길 뿐, 배럭 파일을 직접 조립하지 않습니다(CLI와 결과가 같음). 새 기능은 aib 1.10.0이 필요하고(1.9.0은 따로 출시되지 않음), 옛 aib에서는 aib가 "Unknown option"으로 거절한 것을 보고 이전 방식(init + sync)으로 돌아가거나 업데이트를 안내합니다.
 
 - **새 배럭 기본값**(첫 실행 한 번, 설정 → "새 배럭 기본값", ⌘K): 실행 전 승인(위험한 작업만 / 모든 실행 요청)과 Claude 자동 메모리(유지 / 새 배럭에서 끄기)를 `aib defaults set`으로 `~/.aib/defaults.json`에 저장. 이 Mac에서 새로 만드는 배럭에만 적용되고 기존 배럭은 그대로. 아래에 `aib doctor --json`의 설치 상태(aib 버전·경로, Claude·Codex, 훅, Claude 자동 메모리 켜짐과 그 출처, Codex 메모리)를 보여 줌. 기본값이 이미 저장돼 있거나 aib가 이 명령을 모르면 첫 실행에 띄우지 않음.
 - **새 요청마다 관련 기록 찾기 스위치**(aib 1.10, 실험 E4 — [docs/EXPERIMENTS.md](docs/EXPERIMENTS.md)): 첫 실행 시트의 "이 Mac의 모든 배럭 · 실험" 칸. `aib defaults set recall on|off`로 저장하고, aib가 `doctor --json`에 `recall`을 알려 줄 때(1.10부터)만 보임. `AIB_RECALL` 환경 변수가 앞서면 상태 줄에 알려 줌.

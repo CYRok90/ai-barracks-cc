@@ -200,7 +200,7 @@ struct InitOptions: Equatable, Sendable {
 enum AibSetup {
     typealias Runner = @Sendable (_ command: String, _ directory: String, _ environment: [String: String]) async -> (output: String, status: Int32)
 
-    static let minimumAib = "1.9.0"
+    static let minimumAib = "1.10.0"  // 1.9.0 was released as part of 1.10.0
     /// No update notice in the JSON's way, never a question on a pipe.
     static let prefix = "AIB_NO_UPDATE_CHECK=1 AIB_NO_PROMPT=1 aib"
 
