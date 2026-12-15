@@ -309,6 +309,7 @@ private struct SessionDetailView: View {
     /// The record's rows in the order the sections show them.
     private var rows: [SectionRow] {
         SectionRow.rows("Log", detail.log) + SectionRow.rows("Decisions", detail.decisions)
+            + SectionRow.rows("Corrections", detail.corrections)
             + SectionRow.rows("Blockers", detail.blockers) + SectionRow.rows("Wiki Extractions", detail.wikiExtractions)
             + SectionRow.rows("Identity Suggestions", detail.identitySuggestions)
             + (detail.violations.map { [SectionRow(id: "Violations#0", text: $0)] } ?? [])
@@ -330,6 +331,7 @@ private struct SessionDetailView: View {
             List {
                 group("Log", detail.log, paint)
                 group("Decisions", detail.decisions, paint)
+                group("Corrections", detail.corrections, paint)
                 group("Blockers", detail.blockers, paint)
                 group("Wiki Extractions", detail.wikiExtractions, paint)
                 group("Identity Suggestions", detail.identitySuggestions, paint)

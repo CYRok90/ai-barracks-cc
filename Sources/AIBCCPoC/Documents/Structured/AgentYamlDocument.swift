@@ -2,7 +2,7 @@ import Foundation
 
 /// Port of CC v1.6.1 `yamlDocument.ts`: the agent.yaml fields the form
 /// edits (name, version, description, models.primary, models.fallback,
-/// aib_version), patched line by line so comments, quoting style and every
+/// aib_version, and aib 1.9.0's approval), patched line by line so comments, quoting style and every
 /// other block (memory, hooks, skills, constitution, …) stay byte-identical.
 ///
 /// Deliberate differences from v1, each a case where v1 wrote broken or
@@ -18,11 +18,15 @@ struct AgentConfig: Equatable {
     var primaryModel = ""
     var fallbackModels: [String] = []
     var aibVersion = ""
+    /// aib 1.9.0 `approval: risky | all` as written ("" when the key is absent;
+    /// read it with `Approval.parse` semantics: anything but `all` is risky).
+    var approval = ""
 }
 
 enum AgentYamlDocument {
     enum Field: String, CaseIterable {
         case name, version, description, primaryModel = "models.primary", fallbackModels = "models.fallback", aibVersion = "aib_version"
+        case approval
     }
 
     enum Reason: Error, Equatable {
@@ -42,7 +46,7 @@ enum AgentYamlDocument {
     }
 
     private static let scalarKeys: [(Field, String)] = [(.name, "name"), (.version, "version"), (.description, "description"),
-                                                         (.aibVersion, "aib_version")]
+                                                         (.aibVersion, "aib_version"), (.approval, "approval")]
 
     static func parse(_ raw: String) -> AgentConfig {
         var config = AgentConfig()
@@ -59,6 +63,7 @@ enum AgentYamlDocument {
                 case .name: config.name = value
                 case .version: config.version = value
                 case .description: config.description = value
+                case .approval: config.approval = value
                 default: config.aibVersion = value
                 }
                 inModels = false
@@ -114,6 +119,7 @@ enum AgentYamlDocument {
             case .description: probe.description += "probe"
             case .primaryModel: probe.primaryModel += "probe"
             case .fallbackModels: probe.fallbackModels.append("probe")
+            case .approval: probe.approval = probe.approval == "all" ? "risky" : "all"
             case .aibVersion: break
             }
             if case let .failure(failure) = patch(raw, to: probe) { return failure }
@@ -127,9 +133,10 @@ enum AgentYamlDocument {
               let description = StructuredEditing.pick(base.description, mine.description, theirs.description),
               let primary = StructuredEditing.pick(base.primaryModel, mine.primaryModel, theirs.primaryModel),
               let fallback = StructuredEditing.pick(base.fallbackModels, mine.fallbackModels, theirs.fallbackModels),
-              let aib = StructuredEditing.pick(base.aibVersion, mine.aibVersion, theirs.aibVersion) else { return nil }
+              let aib = StructuredEditing.pick(base.aibVersion, mine.aibVersion, theirs.aibVersion),
+              let approval = StructuredEditing.pick(base.approval, mine.approval, theirs.approval) else { return nil }
         return AgentConfig(name: name, version: version, description: description, primaryModel: primary,
-                           fallbackModels: fallback, aibVersion: aib)
+                           fallbackModels: fallback, aibVersion: aib, approval: approval)
     }
 
     /// Top-level keys the form does not edit (shown as preserved).
@@ -146,6 +153,7 @@ enum AgentYamlDocument {
         case .version: config.version
         case .description: config.description
         case .aibVersion: config.aibVersion
+        case .approval: config.approval
         case .primaryModel: config.primaryModel
         case .fallbackModels: config.fallbackModels.joined(separator: "\n")
         }

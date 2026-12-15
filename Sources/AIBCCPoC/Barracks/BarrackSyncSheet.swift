@@ -4,10 +4,15 @@ import SwiftUI
 /// aib version, any subset picked by hand or "업데이트 필요만", a dry run or
 /// the real sync, and a result per barrack. The selection is fixed when a
 /// run starts; one barrack failing does not stop the others.
+///
+/// aib 1.9.0: a dry run is aib's structured preview (`--dry-run --json`):
+/// what each barrack would create or change, and whether its GROWTH.md still
+/// has the old correction policy. Switching that policy is the user's choice
+/// per barrack (`--growth-policy`); sync never does it by itself (RFC v1.9 §8.4).
 @MainActor
 @Observable
 final class BarrackSyncModel {
-    typealias Runner = @Sendable (_ path: String, _ dryRun: Bool) async -> Result
+    typealias Runner = @Sendable (_ path: String, _ dryRun: Bool, _ growthPolicy: Bool) async -> Result
 
     struct Row: Identifiable, Equatable {
         let barrack: Barrack
@@ -19,12 +24,16 @@ final class BarrackSyncModel {
     struct Result: Equatable, Sendable {
         let success: Bool
         let output: String
+        /// A dry run's preview (aib 1.9.0+); nil for a real run or an older aib.
+        var preview: AibPreview? = nil
     }
 
     let rows: [Row]
     let cliVersion: String
     var selected: Set<Barrack.ID> = []
     var dryRun = true
+    /// Barracks whose GROWTH.md correction rows the user chose to switch.
+    var growthUpdates: Set<Barrack.ID> = []
     private(set) var results: [Barrack.ID: Result] = [:]
     private(set) var running = false
     /// Whether the last run was a dry run (what the results mean).
@@ -55,7 +64,7 @@ final class BarrackSyncModel {
         lastRunWasDry = dry
         results = [:]
         for row in targets {
-            results[row.id] = await runner(row.barrack.path, dry)
+            results[row.id] = await runner(row.barrack.path, dry, growthUpdates.contains(row.id))
         }
         running = false
     }
@@ -66,15 +75,31 @@ final class BarrackSyncModel {
         return line.dropFirst("aib_version:".count).trimmingCharacters(in: CharacterSet(charactersIn: " \"'"))
     }
 
-    /// `aib sync [--dry-run] .` in the barrack; real syncs go through the
-    /// write queue shared with every other aib write.
-    static let aibSync: Runner = { path, dryRun in
-        let command = "aib sync \(dryRun ? "--dry-run " : "")."
-        let run = { @Sendable in
+    /// `aib sync [--dry-run [--json]] [--growth-policy] .` in the barrack;
+    /// real syncs go through the write queue shared with every other aib
+    /// write. A dry run asks for aib's preview first and falls back to the
+    /// text dry run when the installed aib has none (older than 1.9.0).
+    static let aibSync: Runner = { path, dryRun, growthPolicy in
+        let run = { @Sendable (command: String) in
             await ProcessOutput.runWithStatus(URL(fileURLWithPath: "/bin/zsh"), UserShell.loginArguments(command), in: path)
         }
-        let result = dryRun ? await run() : await AibWriteQueue.run(run)
+        if dryRun {
+            let json = await run(AibSetup.syncCommand(dryRun: true, growthPolicy: growthPolicy))
+            if json.status == 0, let preview = AibJSON.parse(json.output, as: AibPreview.self) {
+                return Result(success: true, output: BarrackSyncModel.describe(preview), preview: preview)
+            }
+            let text = await run("aib sync --dry-run .")
+            return Result(success: text.status == 0, output: text.output.trimmingCharacters(in: .whitespacesAndNewlines))
+        }
+        let command = AibSetup.syncCommand(dryRun: false, growthPolicy: growthPolicy)
+        let result = await AibWriteQueue.run { await run(command) }
         return Result(success: result.status == 0, output: result.output.trimmingCharacters(in: .whitespacesAndNewlines))
+    }
+
+    /// The preview as text (the row's output box, for copying).
+    nonisolated static func describe(_ preview: AibPreview) -> String {
+        (["생성 \(preview.summary.create) · 갱신 \(preview.summary.update) · 유지 \(preview.summary.keep)"]
+            + preview.changes.map { "\($0.action == .create ? "create" : "update")  \($0.path)" }).joined(separator: "\n")
     }
 }
 
@@ -145,13 +170,25 @@ struct BarrackSyncSheet: View {
                     .help(result.success ? "성공 — 눌러서 출력 보기" : "실패 — 눌러서 출력 보기")
                 }
             }
+            if let preview = model.results[row.id]?.preview, preview.growthPolicy.updateAvailable {
+                Toggle("교정 정책 업데이트(GROWTH.md, 선택)", isOn: Binding(
+                    get: { model.growthUpdates.contains(row.id) },
+                    set: { model.growthUpdates = $0 ? model.growthUpdates.union([row.id]) : model.growthUpdates.subtracting([row.id]) }))
+                    .toggleStyle(.checkbox).font(Tokens.Font.meta).disabled(model.running)
+                    .help("GROWTH.md는 사용자 파일이라 sync가 바꾸지 않습니다. 고르면 다음 미리보기·Sync에서 교정 두 줄만 1.9.0 문구로 바꿉니다.")
+            }
             if expanded == row.id, let result = model.results[row.id] {
-                ScrollView {
-                    Text(result.output.isEmpty ? "(출력 없음)" : result.output)
-                        .font(.system(size: 11).monospaced()).textSelection(.enabled)
+                if let preview = result.preview {
+                    AibPreviewView(preview: preview, showsAgentView: false)
                         .frame(maxWidth: .infinity, alignment: .leading)
+                } else {
+                    ScrollView {
+                        Text(result.output.isEmpty ? "(출력 없음)" : result.output)
+                            .font(.system(size: 11).monospaced()).textSelection(.enabled)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                    .frame(maxHeight: 140)
                 }
-                .frame(maxHeight: 140)
             }
         }
     }

@@ -88,6 +88,10 @@ final class WorkspaceModel {
     /// v1 System's batch sync (P05).
     var isSyncSheetPresented = false
     var isAddBarrackPresented = false
+    /// New barrack defaults and this Mac's status (aib 1.9.0, first run).
+    var isFirstRunPresented = false
+    /// A Codex start in an `approval: all` barrack, waiting for "guidance only".
+    var codexGuidance: CodexGuidance?
     /// 기록 destination shows the terminal output archive tab.
     var historyShowsArchive = false
     /// An open document edit (DocumentView): navigation asks first (r5).

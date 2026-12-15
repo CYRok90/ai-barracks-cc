@@ -17,6 +17,8 @@ struct DocumentView: View {
     var editInProgress: Binding<Bool> = .constant(false)
     /// Bumped when the user discarded edits to navigate (WorkspaceModel).
     var discardRevision = 0
+    /// A session record in History (a rule candidate's evidence).
+    var openSession: (String) -> Void = { _ in }
     @State private var selection: URL?
     @State private var source: String?
     @State private var failure: String?
@@ -76,6 +78,10 @@ struct DocumentView: View {
                                defaultWidth: AppConstants.Documents.listWidth) {
             VStack(spacing: 0) {
                 if destination == .wiki { WikiListControls(query: $wikiQuery, sort: $wikiSort) }
+                if destination == .rules {
+                    RuleCandidatesBanner(barrack: barrack, changes: changes, openSession: openSession,
+                                         openRules: { guardedSelection.wrappedValue = barrack.url.appendingPathComponent("RULES.md") })
+                }
                 List(selection: guardedSelection) {
                     ForEach(shown, id: \.self) { file in row(file).tag(file) }
                     if destination == .wiki { WikiListExtras(wiki: wiki, searching: isSearchingWiki, noMatch: shown.isEmpty) }

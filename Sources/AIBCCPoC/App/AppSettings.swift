@@ -14,6 +14,8 @@ enum AppSettings {
     static let lineHeightKey = "terminalLineHeight"
     static let lineHeightRange: ClosedRange<Double> = 1.0...2.0
     static let lineHeightStep = 0.1
+    /// The first-run sheet (new barrack defaults, aib 1.9.0) was shown once.
+    static let firstRunShownKey = "firstRunDefaultsShown"
 
     struct Terminal: Equatable {
         var fontSize = Double(AppConstants.Terminal.fontSize)
@@ -88,6 +90,14 @@ struct SettingsView: View {
             }
             Section("세션") {
                 Toggle("앱 종료 시 세션 유지", isOn: $keepSessions).disabled(workspace.daemon == nil)
+            }
+            Section {
+                Button("기본값과 이 Mac의 상태 보기…") { workspace.isFirstRunPresented = true }
+            } header: {
+                Text("새 배럭 기본값")
+            } footer: {
+                Text("새로 만드는 배럭의 실행 전 승인·Claude 자동 메모리 첫 값(aib defaults). 기존 배럭은 각자의 설정을 씁니다.")
+                    .font(Tokens.Font.meta).foregroundStyle(Tokens.textTertiary)
             }
             ActivationSettingsSection(scheduler: workspace.activation)
             V1ImportSection(workspace: workspace)

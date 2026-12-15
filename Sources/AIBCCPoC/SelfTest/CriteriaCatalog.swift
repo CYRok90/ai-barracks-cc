@@ -164,6 +164,11 @@ enum CriteriaCatalog {
         .init(id: "DS-01", title: "목적지 왕복 후 터미널 보존", blocking: false, requires: ["DS-01a"]),
         .init(id: "DB-01", title: "세션 유지 기본값(데몬)·테스트 격리", blocking: false, requires: ["DB-01a"]),
         .init(id: "MT-01", title: "정비 큐(aib 점검 → 판단 → pane 실행)", blocking: false, requires: ["MT-01a", "MT-01b", "MT-01c", "MT-01d"]),
+        .init(id: "BS-01", title: "배럭 만들기·등록·동기화 미리보기 = aib 1.9.0 JSON(앱이 따로 조립하지 않음)", blocking: false, requires: ["BS-01a", "BS-01b"]),
+        .init(id: "RC-01", title: "규칙 후보: 근거 확인 → 채택(Learned 한 줄 = aib)·기각·이번만", blocking: false, requires: ["RC-01a"]),
+        .init(id: "AP-01", title: "실행 전 승인 all: Claude plan mode·건너뛰기 끔, Codex는 안내만", blocking: false, requires: ["AP-01a"]),
+        .init(id: "DC-02", title: "SOUL Purpose·Done Criteria, agent.yaml approval 폼 편집", blocking: false, requires: ["DC-02a"]),
+        .init(id: "HS-05", title: "기록: Corrections(교정 요지)", blocking: false, requires: ["HS-05a"]),
     ]
 
     /// Reproduction suites for observations that never became bugs (run

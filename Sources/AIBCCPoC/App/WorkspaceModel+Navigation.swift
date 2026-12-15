@@ -25,6 +25,14 @@ extension WorkspaceModel {
     }
 
 
+    /// A session record of the selected barrack, in History.
+    func openSessionRecord(_ id: String) {
+        navigate { [weak self] in
+            self?.pendingSessionID = id
+            self?.destination = .history
+        }
+    }
+
     func cancelNavigation() {
         pendingNavigation = nil
         isConfirmingNavigation = false

@@ -38,6 +38,13 @@ enum AgentLauncher {
             + ProviderProfiles.arguments(profile, for: client).map(shellQuote)).joined(separator: " ")
     }
 
+    /// The launch button's tooltip: the command, and what `approval` does to it.
+    static func launchHelp(_ client: AgentClient, skipPermissions: Bool, approval: Approval) -> String {
+        guard approval == .all else { return "aib start \(client.rawValue)\(skipPermissions ? " --skip-permissions" : "")" }
+        return client == .claude ? "aib start claude — 모든 실행 요청 전 승인: plan mode로 시작"
+            : "aib start \(client.rawValue) — 모든 실행 요청 전 승인: 안내만 가능(plan mode를 켜는 공식 설정 없음)"
+    }
+
     static func shellQuote(_ value: String) -> String {
         "'" + value.replacingOccurrences(of: "'", with: "'\\''") + "'"
     }

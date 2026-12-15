@@ -1,17 +1,43 @@
 import AppKit
 import SwiftUI
 
-/// "배럭 추가" (v1 System → create barrack): pick or type a folder, see
-/// what `aib init` will create there, run it.
+/// "배럭 추가" (v1 System → create barrack; RFC v1.9 §8.2–8.4).
+/// - A new folder: what the barrack is for, its done criteria, how much the
+///   agent confirms before executing and Claude's auto memory, then
+///   `aib init` with those choices. The preview is aib's own
+///   (`aib init --dry-run --json`), so the app and the CLI make the same files.
+/// - A folder that is already a barrack: registered only (`aib barracks
+///   add`, no project file changes), with its purpose and approval and where
+///   each comes from; syncing it is a separate, previewed step.
+/// - aib older than 1.9.0: the 2.5 sheet (folder only, init + sync).
 struct AddBarrackSheet: View {
     let workspace: WorkspaceModel
     @Environment(\.dismiss) private var dismiss
     @State private var path = ""
+    @State private var options = InitOptions()
+    @State private var doneText = ""
+    /// nil until read; `.some(nil)` = this aib has no `defaults` (older).
+    @State private var defaults: AibDefaults??
+    @State private var preview: AibPreview?
+    @State private var previewing = false
     @State private var running = false
+    @State private var error: String?
     @State private var result: BarrackAdmin.Outcome?
+    @State private var added: BarrackAddResult?
+    @State private var addFailure: BarrackAdmin.Failure?
+    @State private var syncPreview: AibPreview?
+    @State private var syncGrowth = false
+    @State private var synced: BarrackAdmin.Outcome?
 
-    private var expanded: String { (path.trimmingCharacters(in: .whitespaces) as NSString).expandingTildeInPath }
-    private var isExistingBarrack: Bool { FileManager.default.fileExists(atPath: expanded + "/agent.yaml") }
+    private var trimmed: String { path.trimmingCharacters(in: .whitespaces) }
+    private var expanded: String { (trimmed as NSString).expandingTildeInPath }
+    private var isExistingBarrack: Bool { !trimmed.isEmpty && FileManager.default.fileExists(atPath: expanded + "/agent.yaml") }
+    private var isLegacyAib: Bool { defaults == .some(nil) }
+    private var currentOptions: InitOptions {
+        var next = options
+        next.done = doneText.components(separatedBy: .newlines)
+        return next
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: Tokens.Spacing.m) {
@@ -20,32 +46,185 @@ struct AddBarrackSheet: View {
                 TextField("폴더 경로", text: $path, prompt: Text("~/Develop/my_barrack")).textFieldStyle(.roundedBorder).monospaced()
                 Button("폴더 선택…", action: choose)
             }
-            Text(isExistingBarrack ? "이미 배럭인 폴더입니다(agent.yaml 있음) — 없는 파일만 만들고 목록에 등록합니다."
-                 : "aib init·sync가 이 폴더에 없는 파일을 만듭니다(있는 파일은 건너뜀): \(BarrackAdmin.scaffold)")
-                .font(Tokens.Font.meta).foregroundStyle(Tokens.textSecondary)
-            Text("aib init은 Claude Code·Gemini CLI의 세션 hook 설정(~/.claude/settings.json 등)도 확인해 없으면 추가합니다.")
-                .font(Tokens.Font.meta).foregroundStyle(Tokens.textTertiary)
-            if let result {
-                ScrollView {
-                    Text(result.output.isEmpty ? (result.ok ? "완료" : "실패") : result.output)
-                        .font(.system(size: 11).monospaced()).foregroundStyle(result.ok ? Tokens.textSecondary : Tokens.red)
-                        .textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading)
+            ScrollView {
+                VStack(alignment: .leading, spacing: Tokens.Spacing.m) {
+                    if trimmed.isEmpty {
+                        Text("새 폴더를 고르면 배럭을 만들고, 이미 배럭인 폴더(agent.yaml 있음)를 고르면 목록에만 등록합니다.")
+                            .font(Tokens.Font.meta).foregroundStyle(Tokens.textSecondary)
+                    } else if isExistingBarrack {
+                        existingSection
+                    } else if isLegacyAib {
+                        legacySection
+                    } else {
+                        newSection
+                    }
+                    if let error {
+                        Text(error).font(Tokens.Font.meta).foregroundStyle(Tokens.red).textSelection(.enabled)
+                    }
+                    if let result { outputBox(result.output.isEmpty ? (result.ok ? "완료" : "실패") : result.output, ok: result.ok) }
                 }
-                .frame(maxHeight: 160)
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
-            HStack {
-                Spacer()
-                Button(result?.ok == true ? "닫기" : "취소") { dismiss() }.keyboardShortcut(.cancelAction)
-                if result?.ok != true {
-                    Button(running ? "만드는 중…" : "aib init + sync 실행", action: create)
-                        .disabled(running || path.trimmingCharacters(in: .whitespaces).isEmpty)
-                        .keyboardShortcut(.defaultAction)
+            .frame(maxHeight: 460)
+            buttons
+        }
+        .padding(Tokens.Spacing.l)
+        .frame(width: 600)
+        .task {
+            let read = await AibSetup.defaults()
+            defaults = .some(read)
+            if let read {
+                options.approval = read.approval
+                options.claudeMemory = read.claudeMemory
+            }
+        }
+        .onChange(of: path) { resetResults() }
+        .onChange(of: options) { preview = nil }
+        .onChange(of: doneText) { preview = nil }
+    }
+
+    // MARK: - New barrack
+
+    private var newSection: some View {
+        VStack(alignment: .leading, spacing: Tokens.Spacing.m) {
+            field("이 배럭은 무슨 일을 하나요?", hint: "SOUL.md Purpose와 agent.yaml description(배럭 고르기)에 들어갑니다") {
+                TextField("", text: $options.purpose, prompt: Text("예: 사내 데이터 파이프라인 운영과 장애 분석")).textFieldStyle(.roundedBorder)
+            }
+            field("완료 기준", hint: "한 줄에 하나 · SOUL.md Done Criteria(모든 작업의 일반 기준). 비우면 기본 2개 — 실제로 동작하는지 확인, 확인 못 한 부분은 숨기지 않음") {
+                TextEditor(text: $doneText).font(Tokens.Font.body).frame(height: 54)
+                    .overlay(RoundedRectangle(cornerRadius: 4).stroke(Tokens.line))
+            }
+            field("실행 전 승인", hint: nil) {
+                Picker("", selection: $options.approval) {
+                    ForEach(Approval.allCases) { approval in
+                        VStack(alignment: .leading, spacing: 1) {
+                            Text(approval.label)
+                            Text(approval.detail).font(Tokens.Font.meta).foregroundStyle(Tokens.textSecondary)
+                        }
+                        .tag(approval)
+                    }
+                }
+                .pickerStyle(.radioGroup).labelsHidden()
+                if options.approval == .all {
+                    Text("Claude: plan mode로 시작합니다(배럭 .claude/settings.json과 aib start). Codex: 안내만 가능 — 기본으로 켜는 공식 설정이 없습니다.")
+                        .font(Tokens.Font.meta).foregroundStyle(Tokens.orange)
+                }
+            }
+            field("Claude 자동 메모리", hint: "Claude가 기억을 이 Mac에만 따로 쌓으면 교정이 RULES.md로 가지 않고 Codex는 보지 못합니다") {
+                Picker("", selection: $options.claudeMemory) {
+                    Text("유지").tag("keep")
+                    Text("이 배럭에서 끄기").tag("off")
+                }
+                .pickerStyle(.segmented).labelsHidden().frame(width: 220)
+            }
+            Text("같은 취지의 교정이 두 세션에서 나오면 규칙 후보로 올라옵니다 — Rules 화면에서 채택하거나 기각합니다.")
+                .font(Tokens.Font.meta).foregroundStyle(Tokens.textTertiary)
+            if let preview {
+                GroupBox { AibPreviewView(preview: preview).frame(maxWidth: .infinity, alignment: .leading) }
+            }
+        }
+    }
+
+    // MARK: - Existing barrack
+
+    private var existingSection: some View {
+        VStack(alignment: .leading, spacing: Tokens.Spacing.s) {
+            Text("이미 배럭인 폴더입니다(agent.yaml 있음). 목록에만 등록하고 프로젝트 파일은 바꾸지 않습니다.")
+                .font(Tokens.Font.meta).foregroundStyle(Tokens.textSecondary)
+            if let added {
+                GroupBox {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Label(added.registered ? "목록에 등록됨 · 바뀐 프로젝트 파일 \(added.filesChanged)개" : "임시 폴더라 등록하지 않았습니다",
+                              systemImage: added.registered ? "checkmark.circle" : "exclamationmark.triangle")
+                            .foregroundStyle(added.registered ? Tokens.green : Tokens.orange)
+                        sourced("목적", added.purpose.value ?? "(SOUL.md에 없음)", added.purpose.source)
+                        sourced("실행 전 승인", added.approval.value.label,
+                                added.approval.source == "agent.yaml" ? "agent.yaml" : "기본값 — agent.yaml에 approval 없음")
+                        if !added.aibVersion.isEmpty { sourced("aib_version", added.aibVersion, "agent.yaml") }
+                        if added.growthPolicy == "legacy" {
+                            Text("GROWTH.md 교정 정책이 옛 문구입니다 — 아래 동기화 차이에서 바꿀 수 있습니다(선택).")
+                                .foregroundStyle(Tokens.orange)
+                        }
+                        Text("개인 기본값은 가져오지 않습니다 — 이 배럭의 설정이 그대로 쓰입니다.").foregroundStyle(Tokens.textTertiary)
+                    }
+                    .font(Tokens.Font.meta).frame(maxWidth: .infinity, alignment: .leading)
+                }
+                syncSection(barrack: added.path)
+            } else if let addFailure {
+                Text(addFailure.message).font(Tokens.Font.meta).foregroundStyle(Tokens.red)
+                if addFailure.isOldAib {
+                    Text("이전 방식(aib init + sync)으로 등록할 수 있습니다 — 없는 파일을 만들고 템플릿을 맞춥니다.")
+                        .font(Tokens.Font.meta).foregroundStyle(Tokens.textSecondary)
                 }
             }
         }
-        .padding(Tokens.Spacing.l)
-        .frame(width: 560)
     }
+
+    /// The barrack's sync differences, reviewed before anything changes (§8.4).
+    @ViewBuilder
+    private func syncSection(barrack: String) -> some View {
+        HStack {
+            Button(previewing ? "확인 중…" : "동기화 차이 보기") { Task { await loadSyncPreview(barrack) } }
+                .disabled(previewing || running)
+            Toggle("교정 정책 업데이트(GROWTH.md)", isOn: $syncGrowth)
+                .toggleStyle(.checkbox)
+                .disabled(syncPreview.map { !$0.growthPolicy.updateAvailable } ?? true)
+                .onChange(of: syncGrowth) { Task { await loadSyncPreview(barrack) } }
+                .help("GROWTH.md는 사용자 파일이라 sync가 스스로 바꾸지 않습니다. 고르면 교정 두 줄만 1.9.0 문구로 바꿉니다.")
+        }
+        .controlSize(.small)
+        if let syncPreview {
+            GroupBox { AibPreviewView(preview: syncPreview, showsAgentView: false).frame(maxWidth: .infinity, alignment: .leading) }
+            if !syncPreview.changes.isEmpty && synced == nil {
+                Button(running ? "적용 중…" : "이대로 동기화") { Task { await applySync(barrack) } }
+                    .controlSize(.small).disabled(running)
+            }
+        }
+        if let synced { outputBox(synced.output.isEmpty ? (synced.ok ? "완료" : "실패") : synced.output, ok: synced.ok) }
+    }
+
+    // MARK: - aib older than 1.9.0
+
+    private var legacySection: some View {
+        VStack(alignment: .leading, spacing: Tokens.Spacing.s) {
+            Text("aib init·sync가 이 폴더에 없는 파일을 만듭니다(있는 파일은 건너뜀): \(BarrackAdmin.scaffold)")
+                .font(Tokens.Font.meta).foregroundStyle(Tokens.textSecondary)
+            Text("aib \(AibSetup.minimumAib) 이상이면 목적·완료 기준·실행 전 승인을 정하고 미리 볼 수 있습니다.")
+                .font(Tokens.Font.meta).foregroundStyle(Tokens.textTertiary)
+        }
+    }
+
+    // MARK: - Buttons
+
+    private var buttons: some View {
+        HStack {
+            Text("aib init은 Claude Code·Gemini CLI의 세션 hook 설정(~/.claude/settings.json 등)도 확인해 없으면 추가합니다.")
+                .font(Tokens.Font.meta).foregroundStyle(Tokens.textTertiary).lineLimit(2)
+                .opacity(isExistingBarrack || trimmed.isEmpty ? 0 : 1)
+            Spacer()
+            let finished = result?.ok == true || added != nil
+            Button(finished ? "닫기" : "취소") { dismiss() }.keyboardShortcut(.cancelAction)
+            if !finished && !trimmed.isEmpty {
+                if isExistingBarrack {
+                    if addFailure?.isOldAib == true {
+                        Button(running ? "등록 중…" : "aib init + sync 실행", action: createLegacy).disabled(running)
+                    } else {
+                        Button(running ? "등록 중…" : "목록에 등록", action: register).disabled(running).keyboardShortcut(.defaultAction)
+                    }
+                } else if isLegacyAib {
+                    Button(running ? "만드는 중…" : "aib init + sync 실행", action: createLegacy)
+                        .disabled(running).keyboardShortcut(.defaultAction)
+                } else {
+                    Button(previewing ? "미리보는 중…" : "미리보기") { Task { await loadPreview() } }
+                        .disabled(previewing || running || defaults == nil)
+                    Button(running ? "만드는 중…" : "배럭 만들기", action: create)
+                        .disabled(running || defaults == nil).keyboardShortcut(.defaultAction)
+                }
+            }
+        }
+    }
+
+    // MARK: - Actions
 
     private func choose() {
         let panel = NSOpenPanel()
@@ -56,7 +235,42 @@ struct AddBarrackSheet: View {
         if panel.runModal() == .OK, let url = panel.url { path = url.path }
     }
 
+    private func resetResults() {
+        preview = nil
+        error = nil
+        result = nil
+        added = nil
+        addFailure = nil
+        syncPreview = nil
+        syncGrowth = false
+        synced = nil
+    }
+
+    private func loadPreview() async {
+        previewing = true
+        defer { previewing = false }
+        let target = expanded
+        let outcome = await AibSetup.preview(path: target, options: currentOptions)
+        guard target == expanded else { return }  // the folder changed meanwhile
+        switch outcome {
+        case let .success(next): preview = next; error = nil
+        case let .failure(failure): error = "미리보기 실패: \(failure.message)"
+        }
+    }
+
     private func create() {
+        running = true
+        let target = expanded
+        let chosen = currentOptions
+        Task {
+            let outcome = await BarrackAdmin.create(at: target, options: chosen)
+            result = outcome
+            running = false
+            if outcome.ok { workspace.registryChanged(select: target) }
+        }
+    }
+
+    private func createLegacy() {
         running = true
         let target = expanded
         Task {
@@ -65,5 +279,62 @@ struct AddBarrackSheet: View {
             running = false
             if outcome.ok { workspace.registryChanged(select: target) }
         }
+    }
+
+    private func register() {
+        running = true
+        let target = expanded
+        Task {
+            switch await BarrackAdmin.register(target) {
+            case let .success(done):
+                added = done
+                if done.registered { workspace.registryChanged(select: done.path) }
+            case let .failure(failure):
+                addFailure = failure
+            }
+            running = false
+        }
+    }
+
+    private func loadSyncPreview(_ barrack: String) async {
+        previewing = true
+        defer { previewing = false }
+        switch await AibSetup.syncPreview(barrack: barrack, growthPolicy: syncGrowth) {
+        case let .success(next): syncPreview = next; error = nil
+        case let .failure(failure): error = "동기화 미리보기 실패: \(failure.message)"
+        }
+    }
+
+    private func applySync(_ barrack: String) async {
+        running = true
+        synced = await BarrackAdmin.sync(barrack, growthPolicy: syncGrowth)
+        running = false
+        workspace.registryChanged()
+    }
+
+    // MARK: - Parts
+
+    private func field<Content: View>(_ title: String, hint: String?, @ViewBuilder content: () -> Content) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(title).font(Tokens.Font.bodyMedium)
+            content()
+            if let hint { Text(hint).font(Tokens.Font.meta).foregroundStyle(Tokens.textTertiary) }
+        }
+    }
+
+    private func sourced(_ label: String, _ value: String, _ source: String?) -> some View {
+        HStack(alignment: .firstTextBaseline) {
+            Text(label).foregroundStyle(Tokens.textSecondary).frame(width: 84, alignment: .leading)
+            Text(value).lineLimit(2)
+            if let source { Text("· \(source)").foregroundStyle(Tokens.textTertiary) }
+        }
+    }
+
+    private func outputBox(_ text: String, ok: Bool) -> some View {
+        ScrollView {
+            Text(text).font(.system(size: 11).monospaced()).foregroundStyle(ok ? Tokens.textSecondary : Tokens.red)
+                .textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .frame(maxHeight: 140)
     }
 }
