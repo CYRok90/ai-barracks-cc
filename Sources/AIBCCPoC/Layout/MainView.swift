@@ -39,6 +39,14 @@ struct MainView: View {
             Text("저장하지 않은 편집이 있습니다.")
         }
         .sheet(isPresented: $workspace.isPalettePresented) { CommandPalette(workspace: workspace) }
+        .sheet(isPresented: $workspace.isFirstRunPresented) { FirstRunSheet() }
+        .alert(CodexGuidance.title, isPresented: Binding(get: { workspace.codexGuidance != nil },
+                                                         set: { if !$0 { workspace.codexGuidance = nil } })) {
+            Button("Codex 시작") { workspace.confirmCodexGuidance() }
+            Button("취소", role: .cancel) { workspace.codexGuidance = nil }
+        } message: {
+            Text(CodexGuidance.message)
+        }
         .overlay(alignment: .topTrailing) { ToastStack(workspace: workspace) }
         .sheet(item: $workspace.quickCommandDraft) { draft in QuickCommandSheet(workspace: workspace, draft: draft) }
         .modifier(QuickCommandPrompts(workspace: workspace))
@@ -52,6 +60,7 @@ struct MainView: View {
         .task {
             ShortcutCenter.install(workspace: workspace)
             AppUpdater.shared.startAutomaticChecks()
+            await FirstRunSheet.offerIfNeeded(workspace)
             await SelfTestLauncher.runIfRequested(workspace: workspace, artifacts: artifacts)
         }
     }
@@ -137,7 +146,8 @@ struct CenterView: View {
                          pending: Binding(get: { workspace.pendingDocument }, set: { workspace.pendingDocument = $0 }),
                          pendingEdit: Binding(get: { workspace.pendingStructuredEdit }, set: { workspace.pendingStructuredEdit = $0 }),
                          editInProgress: Binding(get: { workspace.editInProgress }, set: { workspace.editInProgress = $0 }),
-                         discardRevision: workspace.discardRevision)
+                         discardRevision: workspace.discardRevision,
+                         openSession: { workspace.openSessionRecord($0) })
         }
     }
 

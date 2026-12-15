@@ -105,7 +105,11 @@ struct BarrackSidebar: View {
         case .history:
             let count = SessionRecords.count(barrackPath: barrack.path)
             return count > 0 ? count : nil
-        case .rules, .git, .files:
+        case .rules:
+            // New rule candidates wait for a decision on this page (RFC v1.9 §8.7).
+            let candidates = workspace.maintenance.items(for: barrack).first { $0.kind == .ruleCandidates }?.count ?? 0
+            return candidates > 0 ? candidates : nil
+        case .git, .files:
             return nil
         }
     }

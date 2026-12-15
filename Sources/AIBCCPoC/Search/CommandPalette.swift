@@ -129,9 +129,13 @@ enum PaletteCommands {
                   run: pane("wiki lint", "aib wiki lint")),
             .init(id: "aib-barracks", title: "배럭 목록", detail: "aib barracks list", symbol: "list.bullet", section: "aib",
                   run: pane("barracks", "aib barracks list")),
-            .init(id: "barrack-add", title: "배럭 추가", detail: "폴더 선택 → aib init", symbol: "plus.rectangle.on.folder", section: "aib") {
+            .init(id: "barrack-add", title: "배럭 추가", detail: "새 폴더 → aib init · 기존 배럭 → 목록에만 등록", symbol: "plus.rectangle.on.folder", section: "aib") {
                 workspace.isAddBarrackPresented = true
             },
+            .init(id: "rule-candidates", title: "규칙 후보 검토", detail: "두 세션에서 받은 교정 → 채택·기각 (Rules)", symbol: "arrow.triangle.2.circlepath",
+                  section: "aib") { workspace.navigate { workspace.destination = .rules } },
+            .init(id: "barrack-defaults", title: "새 배럭 기본값", detail: "실행 전 승인 · Claude 자동 메모리 · 설치 상태 (aib defaults)",
+                  symbol: "slider.horizontal.3", section: "aib") { workspace.isFirstRunPresented = true },
             .init(id: "barrack-refresh", title: "배럭 목록 새로 고침", detail: "aib barracks refresh", symbol: "arrow.clockwise",
                   section: "aib") { workspace.refreshBarracks() },
             .init(id: "git-status", title: "git status", detail: "", symbol: "arrow.triangle.branch", section: "git", run: pane("git status", "git status")),

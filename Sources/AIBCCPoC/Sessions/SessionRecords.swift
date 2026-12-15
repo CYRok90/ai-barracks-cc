@@ -42,6 +42,9 @@ struct SessionDetail: Sendable, Equatable {
     let record: SessionRecord
     let log: [String]
     let decisions: [String]
+    /// aib 1.9.0 `## Corrections`: the user's corrections as condition /
+    /// action gists (never the prompt) — what rule candidates come from.
+    var corrections: [String] = []
     let blockers: [String]
     let wikiExtractions: [String]
     let identitySuggestions: [String]
@@ -115,6 +118,7 @@ enum SessionRecords {
         return SessionDetail(
             record: record(id: id, text: text),
             log: section("Log", in: text), decisions: section("Decisions", in: text),
+            corrections: section("Corrections", in: text),
             blockers: section("Blockers", in: text), wikiExtractions: section("Wiki Extractions", in: text),
             identitySuggestions: section("Identity Suggestions", in: text), raw: text,
             seal: sealStatus(seal, id: id, bytes: bytes, isSymlink: isSymlink), violations: violations

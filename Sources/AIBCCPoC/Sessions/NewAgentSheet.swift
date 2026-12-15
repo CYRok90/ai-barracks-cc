@@ -18,9 +18,19 @@ struct NewAgentSheet: View {
             }
             .pickerStyle(.segmented)
             .labelsHidden()
-            Toggle("권한 확인 건너뛰기 (--skip-permissions)", isOn: $skipPermissions)
-                .disabled(client == .terminal)
+            let approval = workspace.selectedApproval
+            Toggle("권한 확인 건너뛰기 (--skip-permissions)", isOn: approval == .all ? .constant(false) : $skipPermissions)
+                .disabled(client == .terminal || approval == .all)
                 .font(Tokens.Font.body)
+            if workspace.selectedBarrack != nil && client != .terminal {
+                HStack(spacing: Tokens.Spacing.s) {
+                    ApprovalBadge(approval: approval)
+                    if approval == .all {
+                        Text(client == .claude ? "plan mode로 시작" : "Codex: 안내만 가능")
+                            .font(Tokens.Font.meta).foregroundStyle(client == .claude ? Tokens.textSecondary : Tokens.orange)
+                    }
+                }
+            }
             if ProviderProfiles.clients.contains(client) {
                 HStack(spacing: Tokens.Spacing.s) {
                     Text("모델: \(ProviderProfiles.summary(ProviderProfiles.load(client)))")
@@ -37,7 +47,9 @@ struct NewAgentSheet: View {
                 Button("취소") { dismiss() }.keyboardShortcut(.cancelAction)
                 Button("시작") {
                     // Waiting for "leave the open edit?" is not a full grid.
-                    if workspace.launchAgent(client, skipPermissions: skipPermissions) != nil || workspace.isConfirmingNavigation {
+                    // Waiting for Codex's "guidance only" answer is not a full grid either.
+                    if workspace.launchAgent(client, skipPermissions: skipPermissions) != nil || workspace.isConfirmingNavigation
+                        || workspace.codexGuidance != nil {
                         dismiss()
                     } else {
                         full = true

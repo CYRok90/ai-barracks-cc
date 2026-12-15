@@ -67,6 +67,7 @@ struct BarrackInfoPanel: View {
         }
         Section("정체성 (SOUL)") {
             if !overview.soul.name.isEmpty { Text(overview.soul.name).font(Tokens.Font.bodyMedium) }
+            if !overview.soul.purpose.isEmpty { Text(overview.soul.purpose).help("SOUL.md Purpose") }
             if !overview.soul.expertise.isEmpty { Text(overview.soul.expertise.joined(separator: " · ")).foregroundStyle(Tokens.textSecondary) }
             if !overview.soul.personality.isEmpty {
                 Text(overview.soul.personality.joined(separator: " · ")).font(Tokens.Font.meta).foregroundStyle(Tokens.textTertiary)
@@ -74,6 +75,12 @@ struct BarrackInfoPanel: View {
         }
         Section("agent.yaml") {
             if !overview.agent.primaryModel.isEmpty { LabeledContent("모델", value: overview.agent.primaryModel) }
+            let approval = Approval.parse(yaml: "approval: \(overview.agent.approval)")
+            LabeledContent("실행 전 승인") {
+                Text(approval.label + (overview.agent.approval.isEmpty ? " (기본)" : ""))
+                    .foregroundStyle(approval == .all ? Tokens.orange : Tokens.textSecondary)
+            }
+            .help("agent.yaml approval — \(approval.detail)")
             if !overview.agent.fallbackModels.isEmpty { LabeledContent("대체", value: overview.agent.fallbackModels.joined(separator: ", ")) }
             let cli = workspace.health?.cliVersion ?? ""
             LabeledContent("aib_version") {

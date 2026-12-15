@@ -4,9 +4,21 @@ extension WorkspaceModel {
     /// ⌘N: a new pane running `aib start <client>` in the selected barrack.
     /// It takes an empty slot or the focused one; the layout stays as set.
     /// A missing claude/codex is offered for install by aib in the pane.
+    ///
+    /// A barrack with `approval: all` (aib 1.9.0): never --skip-permissions
+    /// (aib refuses it there); Claude starts in plan mode (aib start adds
+    /// it). Codex has no documented switch for plan mode, so the first Codex
+    /// in such a barrack waits for the user to confirm it is guidance only
+    /// (`codexGuidance`, asked once per barrack) and this returns nil.
     @discardableResult
-    func launchAgent(_ client: AgentClient, skipPermissions: Bool) -> TerminalPane? {
+    func launchAgent(_ client: AgentClient, skipPermissions requested: Bool) -> TerminalPane? {
         guard AgentClient.launchable.contains(client) else { return nil }
+        let approval = selectedApproval
+        let skipPermissions = requested && approval != .all
+        if client == .codex, approval == .all, let barrack = selectedBarrack, !CodexGuidance.acknowledged(barrack.path) {
+            codexGuidance = CodexGuidance(barrackPath: barrack.path, barrackName: barrack.name)
+            return nil
+        }
         let profile = ProviderProfiles.load(client)
         let pane = openPane(title: client.label, command: AgentLauncher.command(for: client, skipPermissions: skipPermissions, profile: profile),
                             userCommand: AgentLauncher.start(client, skipPermissions: skipPermissions, profile: profile),
@@ -30,6 +42,59 @@ extension WorkspaceModel {
             self.notices.post(AppNotice(kind: .panes, title: hint.title, body: hint.body, actionLabel: nil,
                                         barrackID: barrack, sessionID: nil))
         }
+    }
+}
+
+/// The selected barrack's approval policy (agent.yaml), re-read only when
+/// the file changes (the Agents bar asks on every redraw).
+extension WorkspaceModel {
+    var selectedApproval: Approval {
+        guard let path = selectedBarrack?.path else { return .risky }
+        return ApprovalCache.shared.approval(barrackPath: path)
+    }
+
+    /// The user confirmed Codex is guidance only in this barrack: remember, start.
+    func confirmCodexGuidance() {
+        guard let request = codexGuidance else { return }
+        codexGuidance = nil
+        CodexGuidance.acknowledge(request.barrackPath)
+        guard selectedBarrack?.path == request.barrackPath else { return }
+        _ = launchAgent(.codex, skipPermissions: false)
+    }
+}
+
+@MainActor
+final class ApprovalCache {
+    static let shared = ApprovalCache()
+    private var entries: [String: (modified: Date, approval: Approval)] = [:]
+
+    func approval(barrackPath: String) -> Approval {
+        let file = barrackPath + "/agent.yaml"
+        let modified = (try? FileManager.default.attributesOfItem(atPath: file))?[.modificationDate] as? Date ?? .distantPast
+        if let entry = entries[barrackPath], entry.modified == modified { return entry.approval }
+        let approval = Approval.of(barrackPath: barrackPath)
+        entries[barrackPath] = (modified, approval)
+        return approval
+    }
+}
+
+/// A Codex start waiting for "guidance only" to be confirmed (`approval: all`).
+struct CodexGuidance: Identifiable, Equatable {
+    let barrackPath: String
+    let barrackName: String
+    var id: String { barrackPath }
+
+    static let key = "codexGuidanceAcknowledged"
+    static let title = "Codex는 실행 전 승인을 안내만 합니다"
+    static let message = "이 배럭은 모든 실행 요청 전에 계획과 승인을 요구합니다(agent.yaml approval: all). Claude는 plan mode로 시작해 실제로 멈추지만, Codex에는 plan mode를 기본으로 켜는 공식 설정이 없어 세션 시작 안내([AIB POLICY])로만 전합니다. 이 배럭에서 Codex를 계속 쓸까요? (배럭마다 한 번만 묻습니다)"
+
+    static func acknowledged(_ path: String, defaults: UserDefaults = .standard) -> Bool {
+        (defaults.stringArray(forKey: key) ?? []).contains(path)
+    }
+
+    static func acknowledge(_ path: String, defaults: UserDefaults = .standard) {
+        let current = defaults.stringArray(forKey: key) ?? []
+        if !current.contains(path) { defaults.set(current + [path], forKey: key) }
     }
 }
 

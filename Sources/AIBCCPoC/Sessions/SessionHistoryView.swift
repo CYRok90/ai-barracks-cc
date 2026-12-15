@@ -207,6 +207,7 @@ private struct SessionRow: View {
                     .font(Tokens.Font.body).lineLimit(2)
                 Text("\(record.client) · \(record.started) · \(record.status)")
                     .font(Tokens.Font.meta).foregroundStyle(Tokens.textTertiary).lineLimit(1)
+                DoneCheckChips(check: DoneCheck.read(record.text), ended: record.state != "active")
                 if let snippet {
                     Text(Highlight.attributed(snippet, terms: terms, find: "", current: nil))
                         .font(Tokens.Font.meta).foregroundStyle(Tokens.teal).lineLimit(1)
@@ -263,6 +264,16 @@ private struct SessionDetailView: View {
             Text(Highlight.attributed(title, terms: terms, find: "", current: nil)).font(Tokens.Font.title).lineLimit(1).truncationMode(.tail).help(title)
             Text("\(detail.record.client) · \(detail.record.started) → \(detail.record.ended) · \(detail.record.status)")
                 .font(Tokens.Font.meta).foregroundStyle(Tokens.textSecondary).lineLimit(1)
+            let check = DoneCheck.read(detail.raw)
+            if !check.isEmpty {
+                HStack(spacing: Tokens.Spacing.s) {
+                    DoneCheckChips(check: check, ended: detail.record.state != "active")
+                    let summary = [check.done.map { "완료 기준: \($0)" }, check.method.map { "확인: \($0)" }]
+                        .compactMap { $0 }.joined(separator: " · ")
+                    Text(summary).font(Tokens.Font.meta).foregroundStyle(Tokens.textSecondary)
+                        .lineLimit(1).truncationMode(.tail).help(summary)
+                }
+            }
             if !detail.record.continues.isEmpty && detail.record.continues != "(없음)" {
                 Label("이어받음: \(detail.record.continues)", systemImage: "arrow.turn.down.right")
                     .font(Tokens.Font.meta).foregroundStyle(Tokens.teal).lineLimit(1)
@@ -309,6 +320,7 @@ private struct SessionDetailView: View {
     /// The record's rows in the order the sections show them.
     private var rows: [SectionRow] {
         SectionRow.rows("Log", detail.log) + SectionRow.rows("Decisions", detail.decisions)
+            + SectionRow.rows("Corrections", detail.corrections)
             + SectionRow.rows("Blockers", detail.blockers) + SectionRow.rows("Wiki Extractions", detail.wikiExtractions)
             + SectionRow.rows("Identity Suggestions", detail.identitySuggestions)
             + (detail.violations.map { [SectionRow(id: "Violations#0", text: $0)] } ?? [])
@@ -330,6 +342,7 @@ private struct SessionDetailView: View {
             List {
                 group("Log", detail.log, paint)
                 group("Decisions", detail.decisions, paint)
+                group("Corrections", detail.corrections, paint)
                 group("Blockers", detail.blockers, paint)
                 group("Wiki Extractions", detail.wikiExtractions, paint)
                 group("Identity Suggestions", detail.identitySuggestions, paint)

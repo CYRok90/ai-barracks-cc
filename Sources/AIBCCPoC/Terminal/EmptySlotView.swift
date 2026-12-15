@@ -23,6 +23,7 @@ struct EmptySlotView: View {
                 HStack(spacing: Tokens.Spacing.s) { buttons }
                 VStack(spacing: Tokens.Spacing.s) { buttons }
             }
+            if isOnly, workspace.selectedBarrack != nil { ApprovalBadge(approval: workspace.selectedApproval) }
             .controlSize(isOnly ? .regular : .small)
             .disabled(workspace.selectedBarrack == nil)
         }
@@ -32,9 +33,10 @@ struct EmptySlotView: View {
     }
 
     @ViewBuilder private var buttons: some View {
+        let approval = workspace.selectedApproval
         ForEach(AgentClient.agents) { client in
             Button(client.label) { _ = workspace.launchAgent(client, skipPermissions: skipPermissions) }
-                .help("aib start \(client.rawValue)\(skipPermissions ? " --skip-permissions" : "")")
+                .help(AgentLauncher.launchHelp(client, skipPermissions: skipPermissions, approval: approval))
         }
         Button("Terminal") { _ = workspace.launchAgent(.terminal, skipPermissions: false) }
             .help("로그인 셸")

@@ -4,7 +4,7 @@ import Foundation
 /// decide. Reading (scan) and doing (`command`, run in a terminal pane with
 /// a dry-run first) stay separate.
 struct MaintenanceItem: Identifiable, Sendable, Equatable {
-    enum Kind: String, Sendable { case seal, clean, gc, wikiLint, skills, versionDrift }
+    enum Kind: String, Sendable { case seal, clean, gc, wikiLint, skills, versionDrift, protocolFiles, ruleCandidates }
 
     let kind: Kind
     let title: String
@@ -26,14 +26,21 @@ enum MaintenanceScanner {
         async let lint = run("aib wiki lint", in: path)
         async let skills = run("aib skills check .", in: path)
         async let cli = run("aib version", in: path)
+        async let candidates = run(RuleCandidatesClient.listCommand, in: path)
         let agentVersion = (try? String(contentsOfFile: path + "/agent.yaml", encoding: .utf8))
             .flatMap { yamlValue("aib_version", in: $0) }
+        let growthMissing = !FileManager.default.fileExists(atPath: path + "/GROWTH.md")
         return parse(verify: await verify, clean: await clean, gc: await gc, lint: await lint,
-                     skills: await skills, cliVersion: await cli, barrackVersion: agentVersion, path: path)
+                     skills: await skills, cliVersion: await cli, barrackVersion: agentVersion, path: path,
+                     growthMissing: growthMissing, candidates: await candidates)
     }
 
+    /// `growthMissing` and an unsubstituted `aib_version` mean a barrack the
+    /// CLI made before aib 1.8.1 (its init left sync's part out); `candidates`
+    /// is `aib rules candidates --json` (empty or unparsable: no item).
     static func parse(verify: String, clean: String, gc: String, lint: String, skills: String,
-                      cliVersion: String, barrackVersion: String?, path: String) -> [MaintenanceItem] {
+                      cliVersion: String, barrackVersion: String?, path: String,
+                      growthMissing: Bool = false, candidates: String = "") -> [MaintenanceItem] {
         let quoted = AgentLauncher.shellQuote(path)
         var items: [MaintenanceItem] = []
         let changed = lines(verify)
@@ -63,7 +70,21 @@ enum MaintenanceScanner {
         }
         // `aib version` prints "aib v1.6.0": take the dotted version, without the "v".
         let cli = cliVersion.range(of: #"\d+\.\d+(\.\d+)?"#, options: .regularExpression).map { String(cliVersion[$0]) }
-        if let cli, let barrackVersion, cli != barrackVersion {
+        let unsubstituted = barrackVersion?.contains("{{") == true
+        if unsubstituted || growthMissing {
+            let details = (unsubstituted ? ["agent.yaml aib_version이 치환되지 않았습니다: \(barrackVersion ?? "")"] : [])
+                + (growthMissing ? ["GROWTH.md 없음 — 에이전트가 교정·성장 규칙을 읽지 못합니다"] : [])
+                + ["aib sync가 빠진 파일을 만들고 버전을 맞춥니다(있는 파일은 그대로)"]
+            items.append(.init(kind: .protocolFiles, title: "프로토콜 파일 빠짐", count: details.count - 1, details: details,
+                               command: confirmThenApply("aib sync --dry-run \(quoted)", "aib sync \(quoted)")))
+        }
+        if let found = AibJSON.parse(candidates, as: RuleCandidates.self), !found.candidates.isEmpty {
+            items.append(.init(kind: .ruleCandidates, title: "규칙 후보", count: found.candidates.count,
+                               details: found.candidates.map { "[\($0.kind.label)] \($0.rule)" }
+                                   + ["Rules 화면 위 '규칙 후보'에서 채택·기각합니다"],
+                               command: "aib rules candidates"))
+        }
+        if let cli, let barrackVersion, !unsubstituted, cli != barrackVersion {
             items.append(.init(kind: .versionDrift, title: "배럭 프로토콜 \(barrackVersion) → aib \(cli)", count: 1,
                                details: ["aib sync로 템플릿·프로토콜을 맞춥니다"],
                                command: confirmThenApply("aib sync --dry-run \(quoted)", "aib sync \(quoted)")))
