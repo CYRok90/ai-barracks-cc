@@ -1,5 +1,31 @@
 # Changelog
 
+## [2.8.0] - 2026-12-16
+
+aib [1.12.0](https://github.com/ai-barracks/ai-barracks/releases/tag/v1.12.0)과 함께: Anthropic Institute의 [scaling-agents 보고서](https://www.anthropic.com/institute/scaling-agents)(2026-12-15)에서 가져온 것들입니다. 에이전트가 늘수록 병목은 만들기보다 확인과 조율입니다. 설계는 ai-barracks의 [docs/rfcs/v1.12-agent-team-lessons.md](https://github.com/ai-barracks/ai-barracks/blob/main/docs/rfcs/v1.12-agent-team-lessons.md). 새 기능은 aib 1.12.0이 필요하고, 옛 aib에서는 숨거나 업데이트를 안내합니다. **aib 1.12.1 권장**: 1.12.0의 `aib doctor`는 `--version`에 답하지 않는 클라이언트를 끝없이 기다려, 이 맥의 codex가 그랬을 때 모델 확인이 앱의 자식 프로세스 제한(300초)까지 묶였습니다. 1.12.1은 10초에서 끊습니다.
+
+- **교차 확인**(History 세션 머리, 목록 줄): Done을 적은 세션에 "교차 확인" 버튼이 생깁니다.
+  - 누르면 `aib verify <id>`가 돕니다. 세션을 연 쪽이 아닌 클라이언트(Claude 세션은 Codex, Codex 세션은 Claude)가 도구 없이 기록만 읽고, 기록이 Done을 뒷받침하는지 판정합니다. 결과는 "교차 확인 충족·미충족·불분명" 칩으로 붙고, 마우스를 올리면 요지와 빈 곳이 보입니다.
+  - 끝난 세션의 Check가 실패·미실시·없음이면 버튼이 주황입니다.
+  - 판정 뒤에 Done·Check가 바뀌었거나, 진행 중에 본 세션이 그 뒤 끝났으면 칩이 회색 "교차 확인 지남"이 되고 버튼이 주황입니다. 터미널에서 `aib verify`를 돌려도 목록과 상세가 같은 결과를 보여 줍니다.
+  - 결과는 배럭 `sessions/.checks/<id>.json`에서 읽습니다. 링크·64KB 초과·다른 세션 것은 무시합니다. 세션 파일은 바뀌지 않습니다.
+  - 몇십 초와 토큰이 들어서 자동으로 돌지 않습니다. aib가 1.12 전이면 "aib 1.12.0 이상으로 올리세요"가 뜹니다.
+- **에이전트 모델 표시**(에이전트 목록): 줄마다 "모델: …"을 보여 줍니다.
+  - 모델 프로필이 실제로 넘긴 `--model` 기준입니다. 유효하지 않은 프로필은 넘기지 않으므로 "기본 모델"로 보입니다.
+  - 프로필이 없는 Codex는 `~/.codex/config.toml`의 최상위 model을 "(config.toml)"과 함께 보여 줍니다.
+- **Codex 설정 모델 확인**: Codex를 config.toml 모델로 띄우면 앱 실행당 한 번 `aib doctor --json`으로 확인합니다. 계정 모델 목록에 없으면 알림을 띄웁니다(2026-12-16 이 맥에서 설정 모델이 목록에 없어 Codex가 요청마다 400으로 실패). "기본값과 이 Mac의 상태 보기"에도 "Codex 모델 …" 한 줄이 생깁니다(목록에 있음 / 없음 — 고치거나 지우기 / 확인하지 못함).
+- **규칙 후보 — 적용 조건 경고**: 채택하려는 문장이 언제 따르는지를 말하지 않으면, 경고 줄 "적용 조건이 안 보입니다 — '…할 때'·'…에서'처럼 언제 따르는지 붙이세요"가 뜹니다(aib 1.12 `no_condition`). 문장을 고치면 `aib rules check`가 다시 봅니다. 권고일 뿐 채택을 막지 않습니다.
+- **세션 표 갱신은 aib 쪽**: aib 1.12부터 SESSIONS.md의 Working On이 세션의 Task를 따라가고, 끝난 세션의 행은 지워집니다. 그래서 앱의 활성 세션 경고도 `(starting)` 대신 실제 작업을 봅니다.
+- 자체 검사:
+  - XC-01a: 교차 확인 기록 읽기 — 정규 파일·크기·schema·세션 일치, 목록은 한 번에.
+  - XC-01b: `aib verify --json` 한 줄 해석, 옛 aib, 시간 초과, 버튼 강조 조건.
+  - XC-01c: 교차 확인 신선도 — Done·Check 변경, 진행 중에 본 세션의 종료, 옛 결과(필드 없음)는 지난 것으로 보지 않음.
+  - AM-01a: 모델 줄 — 프로필, config.toml 최상위 model, 유효하지 않은 프로필.
+  - AM-01b: doctor `models.codex` → 상태 줄·알림, 1.11 JSON 호환.
+  - RC-02a: `no_condition` 경고, 옛 aib는 경고 없음.
+  - JSON 예시는 aib 1.12 실제 출력입니다. 새 검사는 구현을 일부러 망가뜨린 빌드에서 실패하는 것을 확인했습니다.
+- **확인 범위**: 화면에 칩·버튼·모델 줄이 놓이는 모습은 사람 검사가 남습니다. 출시 빌드 검증 결과는 [docs/RELEASE.md](docs/RELEASE.md)에 있습니다.
+
 ## [2.7.0] - 2026-12-16
 
 aib [1.11.0](https://github.com/ai-barracks/ai-barracks/releases/tag/v1.11.0)과 함께: 배럭 기본 스킬 `learning-mode`(정답 대신 질문으로 가르치는 소크라테스식 학습 모드)를 Council처럼 앱에서 바로 시작합니다. 설계는 ai-barracks의 [docs/rfcs/v1.11-default-skills.md](https://github.com/ai-barracks/ai-barracks/blob/main/docs/rfcs/v1.11-default-skills.md) §5.7. 새 기능은 aib 1.11.0이 필요합니다.

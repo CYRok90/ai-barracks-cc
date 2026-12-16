@@ -172,6 +172,9 @@ enum CriteriaCatalog {
         .init(id: "HS-06", title: "기록·에이전트 목록: Done·Check 칩", blocking: false, requires: ["HS-06a"]),
         .init(id: "LM-01", title: "학습 모드 시작(⌘⇧L): 첫 요청 = 명시 호출, 글자 그대로, Codex 안내 뒤 유지, 스킬 없는 배럭은 막음", blocking: false, requires: ["LM-01a", "LM-01b", "LM-01c"]),
         .init(id: "SK-03", title: "Skills: aib 기본 스킬 갱신 상태(aib 1.11 managed_skills, 1.10 JSON 호환)", blocking: false, requires: ["SK-03a"]),
+        .init(id: "XC-01", title: "교차 확인(aib 1.12 verify): 다른 클라이언트가 기록으로 Done 판정 — 칩·버튼·기록 읽기", blocking: false, requires: ["XC-01a", "XC-01b", "XC-01c"]),
+        .init(id: "AM-01", title: "에이전트 모델 표시·Codex 설정 모델 확인(aib 1.12 doctor models)", blocking: false, requires: ["AM-01a", "AM-01b"]),
+        .init(id: "RC-02", title: "규칙 후보: 적용 조건 없음 경고(aib 1.12 no_condition)", blocking: false, requires: ["RC-02a"]),
     ]
 
     /// Reproduction suites for observations that never became bugs (run

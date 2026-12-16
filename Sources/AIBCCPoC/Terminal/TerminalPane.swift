@@ -32,6 +32,9 @@ final class TerminalPane: Identifiable {
     /// Started as this agent: nothing is typed into it on the user's behalf.
     /// Settable so a self-test can turn a fixture into an agent mid-flow.
     var agent: AgentClient?
+    /// What the agent list shows as its model, set at launch (aib 1.12);
+    /// nil for a reattached pane whose launch was not recorded.
+    var modelLabel: String?
     let state: TerminalViewState
     /// Daemon link (daemon backend only).
     let remote: DaemonSession?

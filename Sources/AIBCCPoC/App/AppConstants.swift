@@ -294,6 +294,12 @@ enum AppConstants {
         static let snippetLead = 24
     }
 
+    enum CrossCheck {
+        /// `aib verify` waits up to 300 s for the other client; a stuck
+        /// login shell must not keep the button spinning past that.
+        static let timeout: TimeInterval = 330
+    }
+
     enum Handoff {
         /// `aib handoff` preview/write (perl search over the barrack): a
         /// stuck shell must not keep the sheet loading forever.

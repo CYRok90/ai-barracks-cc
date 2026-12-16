@@ -120,6 +120,9 @@ private struct AgentRow: View {
                 if let screen = screenTitle {
                     Text(screen).font(Tokens.Font.meta).foregroundStyle(Tokens.textPrimary).lineLimit(2)
                 }
+                if let model = pane.modelLabel {
+                    Text("모델: \(model)").font(Tokens.Font.meta).foregroundStyle(Tokens.textTertiary).lineLimit(1)
+                }
                 if let task = work?.task, !task.isEmpty {
                     Text(task).font(Tokens.Font.meta).foregroundStyle(Tokens.textTertiary).lineLimit(2)
                 }

@@ -51,9 +51,12 @@ struct RuleCandidates: Decodable, Equatable, Sendable {
         let conflictsWith: [String]
         let bytes: Int
         let overLimit: Bool
+        /// aib 1.12: the rule never says when it applies (nil before 1.12).
+        let noCondition: Bool?
         enum CodingKeys: String, CodingKey {
             case id, kind, rule, condition, action, similarity, sessions, sources, bytes
             case similarRules = "similar_rules", conflictsWith = "conflicts_with", overLimit = "over_limit"
+            case noCondition = "no_condition"
         }
     }
     struct Budget: Decodable, Equatable, Sendable { let bytes, max: Int; let over: Bool }
@@ -71,7 +74,9 @@ struct RulesCheck: Decodable, Equatable, Sendable {
     let overLimit: Bool
     let budget: Budget
     let similar: [RuleCandidates.SimilarRule]
-    enum CodingKeys: String, CodingKey { case bytes, budget, similar, overLimit = "over_limit" }
+    /// aib 1.12: the text never says when it applies (nil before 1.12).
+    let noCondition: Bool?
+    enum CodingKeys: String, CodingKey { case bytes, budget, similar, overLimit = "over_limit", noCondition = "no_condition" }
 }
 
 /// `aib rules adopt <id> --text … --json`: the line written to Learned.
@@ -87,6 +92,8 @@ enum RuleCandidatesClient {
 
     /// aib's limits, for the warnings shown before adopting (aib checks again).
     static let bulletLimit = 600
+    /// aib 1.12: a rule with no "when" is the kind two rules end up disputing.
+    static let conditionWarning = "적용 조건이 안 보입니다 — '…할 때'·'…에서'처럼 언제 따르는지 붙이세요"
 
     static let liveRunner: Runner = { command, directory in
         await ProcessOutput.runWithStatus(URL(fileURLWithPath: "/bin/zsh"), UserShell.loginArguments(command), in: directory)
@@ -154,10 +161,14 @@ enum RuleCandidatesClient {
 
     /// Local warnings for the edited text, before aib refuses it: over the
     /// per-bullet limit, or RULES.md over its ceiling once the line is in.
-    static func warnings(text: String, sources: [RuleCandidates.Source], budget: RuleCandidates.Budget) -> [String] {
+    /// `noCondition`: aib's answer for this text (`rules check`, else the
+    /// candidate's own while the text is unchanged); nil says nothing.
+    static func warnings(text: String, sources: [RuleCandidates.Source], budget: RuleCandidates.Budget,
+                         noCondition: Bool? = nil) -> [String] {
         let bytes = singleLine(text).utf8.count
         var out: [String] = []
         if bytes > bulletLimit { out.append("\(bytes) bytes > \(bulletLimit) — 줄이세요(상세는 wiki 토픽으로 옮기고 포인터만)") }
+        if noCondition == true { out.append(conditionWarning) }
         let after = budget.bytes + learnedLine(text, sources: sources).utf8.count + 1
         if after > budget.max { out.append("RULES.md가 상한을 넘습니다(\(after) > \(budget.max) bytes) — 은퇴할 규칙을 먼저 정리하세요") }
         return out
