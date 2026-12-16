@@ -92,6 +92,7 @@ struct FirstRunSheet: View {
                  doctor.hooks.claude ? "aib hook 연결됨" : "aib hook 없음 — 배럭에서 aib init 또는 aib sync")
             line(doctor.clients.codex != nil, "Codex \(doctor.clients.codex?.version ?? "없음")",
                  doctor.hooks.codex ? "aib hook 설치됨 · Codex에서 /hooks로 한 번 신뢰해야 돕니다" : "aib hook 없음 — aib hooks codex install --user")
+            if let model = AgentModel.statusLine(doctor) { line(model.ok, model.title, model.detail) }
             line(!doctor.claudeAutoMemory.enabled, "Claude 자동 메모리 \(doctor.claudeAutoMemory.enabled ? "켜짐" : "꺼짐")",
                  "\(doctor.claudeAutoMemory.source) · 켜져 있으면 교정이 RULES.md 대신 이 Mac에 쌓일 수 있습니다")
             line(!doctor.codexMemories.enabled, "Codex Memories \(doctor.codexMemories.enabled ? "켜짐" : "꺼짐")",

@@ -26,7 +26,22 @@ extension WorkspaceModel {
                             userCommand: AgentLauncher.start(client, skipPermissions: skipPermissions, profile: profile, task: task),
                             agent: client == .terminal ? nil : client)
         if client == .codex, let pane, let barrack = selectedBarrackID { watchCodexHooks(pane, in: barrack) }
+        let codexConfigModel = AgentModel.usesCodexConfig(client: client, profile: profile) ? AgentModel.codexConfigModel() : nil
+        pane?.modelLabel = AgentModel.label(client: client, profile: profile, codexConfigModel: codexConfigModel)
+        if codexConfigModel != nil, let barrack = selectedBarrackID { checkCodexModel(in: barrack) }
         return pane
+    }
+
+    /// aib 1.12: a Codex agent on config.toml's model gets one notice per app
+    /// run when the account has no such model (aib doctor checks the list).
+    private func checkCodexModel(in barrack: Barrack.ID) {
+        guard !AgentModel.checked else { return }
+        AgentModel.checked = true
+        Task { @MainActor [weak self] in
+            guard let doctor = await AibSetup.doctor(), let notice = AgentModel.notice(doctor), let self else { return }
+            self.notices.post(AppNotice(kind: .panes, title: notice.title, body: notice.body, actionLabel: nil,
+                                        barrackID: barrack, sessionID: nil))
+        }
     }
 
     /// Codex reports to aib only through hooks it trusts. A Codex pane with
