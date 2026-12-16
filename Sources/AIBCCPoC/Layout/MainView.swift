@@ -27,6 +27,7 @@ struct MainView: View {
         .toolbar { toolbarContent }
         .sheet(isPresented: $workspace.isNewAgentSheetPresented) { NewAgentSheet(workspace: workspace) }
         .sheet(isPresented: $workspace.isCouncilSheetPresented) { CouncilSheet(workspace: workspace) }
+        .sheet(isPresented: $workspace.isLearningSheetPresented) { LearningSheet(workspace: workspace) }
         .sheet(isPresented: $workspace.isSyncSheetPresented) {
             BarrackSyncSheet(workspace: workspace,
                              model: BarrackSyncModel(barracks: workspace.barracks, cliVersion: workspace.health?.cliVersion ?? ""))

@@ -10,18 +10,20 @@ extension WorkspaceModel {
     /// it). Codex has no documented switch for plan mode, so the first Codex
     /// in such a barrack waits for the user to confirm it is guidance only
     /// (`codexGuidance`, asked once per barrack) and this returns nil.
+    /// `task` is the agent's first request (learning mode: the explicit skill call).
     @discardableResult
-    func launchAgent(_ client: AgentClient, skipPermissions requested: Bool) -> TerminalPane? {
+    func launchAgent(_ client: AgentClient, skipPermissions requested: Bool, task: String? = nil) -> TerminalPane? {
         guard AgentClient.launchable.contains(client) else { return nil }
         let approval = selectedApproval
         let skipPermissions = requested && approval != .all
         if client == .codex, approval == .all, let barrack = selectedBarrack, !CodexGuidance.acknowledged(barrack.path) {
-            codexGuidance = CodexGuidance(barrackPath: barrack.path, barrackName: barrack.name)
+            codexGuidance = CodexGuidance(barrackPath: barrack.path, barrackName: barrack.name, task: task)
             return nil
         }
         let profile = ProviderProfiles.load(client)
-        let pane = openPane(title: client.label, command: AgentLauncher.command(for: client, skipPermissions: skipPermissions, profile: profile),
-                            userCommand: AgentLauncher.start(client, skipPermissions: skipPermissions, profile: profile),
+        let pane = openPane(title: client.label,
+                            command: AgentLauncher.command(for: client, skipPermissions: skipPermissions, profile: profile, task: task),
+                            userCommand: AgentLauncher.start(client, skipPermissions: skipPermissions, profile: profile, task: task),
                             agent: client == .terminal ? nil : client)
         if client == .codex, let pane, let barrack = selectedBarrackID { watchCodexHooks(pane, in: barrack) }
         return pane
@@ -59,7 +61,7 @@ extension WorkspaceModel {
         codexGuidance = nil
         CodexGuidance.acknowledge(request.barrackPath)
         guard selectedBarrack?.path == request.barrackPath else { return }
-        _ = launchAgent(.codex, skipPermissions: false)
+        _ = launchAgent(.codex, skipPermissions: false, task: request.task)
     }
 }
 
@@ -82,6 +84,8 @@ final class ApprovalCache {
 struct CodexGuidance: Identifiable, Equatable {
     let barrackPath: String
     let barrackName: String
+    /// The first request to start Codex with once the user confirms (learning mode).
+    var task: String? = nil
     var id: String { barrackPath }
 
     static let key = "codexGuidanceAcknowledged"

@@ -20,6 +20,8 @@ struct SkillsView: View {
     @State private var syncState = SyncState.idle
     /// aib's seeded skills: sync re-creates them, so no delete or rename.
     @State private var defaultSkills: Set<String> = []
+    /// aib 1.11 `sync --dry-run --json` managed_skills, by path (empty before 1.11 or on failure).
+    @State private var managed: [String: AibPreview.ManagedSkill] = [:]
 
     enum SyncState: Equatable { case idle, running, done, failed(String) }
 
@@ -32,6 +34,7 @@ struct SkillsView: View {
         .background(Tokens.work)
         .onAppear(perform: reload)
         .task { defaultSkills = await AibTemplates.defaultSkills() }
+        .task(id: barrack.id) { await loadManaged() }
         .onChange(of: barrack.id) { selection = nil; reload() }
         .onChange(of: changes) { reload() }
         .onChange(of: pending) { takePending() }
@@ -90,10 +93,11 @@ struct SkillsView: View {
                     OwnershipSeal(ownership: .user)
                     Spacer()
                     let seeded = defaultSkills.contains(skill.slug)
-                    if seeded {
-                        Text("aib 기본 skill — 지우거나 이름을 바꾸면 aib sync가 다시 만듭니다")
+                    let modified = managed["skills/\(skill.slug)/SKILL.md"]?.isModified ?? false
+                    if let note = SkillNote.text(seeded: seeded, modified: modified) {
+                        Text(note)
                             .font(Tokens.Font.meta).foregroundStyle(Tokens.textTertiary).lineLimit(1)
-                            .help("aib 기본 skill — 지우거나 이름을 바꾸면 aib sync가 다시 만듭니다")
+                            .help(note)
                     }
                     Button("편집") { openEditor(skill) }.fixedSize()
                     // Rename and delete fold into a menu when the reader is
@@ -195,9 +199,22 @@ struct SkillsView: View {
                 syncState = .failed(reason)
             case .ok:
                 syncState = .done
+                await loadManaged()
                 try? await Task.sleep(for: .seconds(4))
                 if syncState == .done { syncState = .idle }
             }
+        }
+    }
+
+    /// Whether aib still updates each default skill (one dry run; nothing written).
+    private func loadManaged() async {
+        let id = barrack.id
+        let result = await AibSetup.syncPreview(barrack: barrack.path, growthPolicy: false)
+        guard !Task.isCancelled, id == barrack.id else { return }
+        if case let .success(preview) = result {
+            managed = Dictionary((preview.managedSkills ?? []).map { ($0.path, $0) }, uniquingKeysWith: { a, _ in a })
+        } else {
+            managed = [:]
         }
     }
 

@@ -3,7 +3,7 @@ import Carbon.HIToolbox
 /// What a shortcut can do (2026-11-24, user: shortcuts for what is handy,
 /// each one settable). Defaults keep the keys earlier builds had.
 enum ShortcutAction: String, CaseIterable, Identifiable, Sendable {
-    case palette, newAgent, newTerminal, wrapUp, closeTerminal, nextAttention, acknowledgeFinished, council
+    case palette, newAgent, newTerminal, wrapUp, closeTerminal, nextAttention, acknowledgeFinished, council, learning
     case focusNextPane, focusPreviousPane, layoutSingle, layoutDouble, layoutTwoRows, layoutQuad
     case toggleOutputs, toggleAgentList
     case goBarrack, goAgents, goHistory, goFiles, goRules, goWiki, goSkills, goCouncil, goGit
@@ -18,7 +18,7 @@ enum ShortcutAction: String, CaseIterable, Identifiable, Sendable {
 
     var group: Group {
         switch self {
-        case .palette, .newAgent, .newTerminal, .wrapUp, .closeTerminal, .nextAttention, .acknowledgeFinished, .council: .agents
+        case .palette, .newAgent, .newTerminal, .wrapUp, .closeTerminal, .nextAttention, .acknowledgeFinished, .council, .learning: .agents
         case .focusNextPane, .focusPreviousPane, .layoutSingle, .layoutDouble, .layoutTwoRows, .layoutQuad,
              .toggleOutputs, .toggleAgentList: .panes
         default: .navigation
@@ -37,6 +37,7 @@ enum ShortcutAction: String, CaseIterable, Identifiable, Sendable {
         case .nextAttention: return "다음 주의 항목으로"
         case .acknowledgeFinished: return "완료한 세션 모두 확인"
         case .council: return "Council 시작…"
+        case .learning: return "학습 모드 시작…"
         case .focusNextPane: return "다음 칸으로"
         case .focusPreviousPane: return "이전 칸으로"
         case .toggleOutputs: return "Outputs 패널 보기/숨기기"
@@ -88,6 +89,7 @@ enum ShortcutAction: String, CaseIterable, Identifiable, Sendable {
         case .wrapUp: return KeyChord(kVK_ANSI_W, [.command, .shift])
         case .nextAttention: return KeyChord(kVK_ANSI_A, [.command, .shift])
         case .council: return KeyChord(kVK_ANSI_C, [.command, .shift])
+        case .learning: return KeyChord(kVK_ANSI_L, [.command, .shift])
         case .focusNextPane: return KeyChord(kVK_ANSI_RightBracket, .command)
         case .focusPreviousPane: return KeyChord(kVK_ANSI_LeftBracket, .command)
         case .toggleOutputs: return KeyChord(kVK_ANSI_I, [.command, .option])

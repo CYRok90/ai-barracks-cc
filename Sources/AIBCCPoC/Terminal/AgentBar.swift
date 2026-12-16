@@ -34,6 +34,8 @@ struct AgentBar: View {
                 .help("로그인 셸")
             Button("Council") { workspace.isCouncilSheetPresented = true }
                 .help("aib council")
+            Button { workspace.isLearningSheetPresented = true } label: { Label("학습 모드", systemImage: "graduationcap") }
+                .help("학습 모드 — 정답 대신 질문으로 가르치는 에이전트를 새 칸에 시작")
             Divider().frame(height: 14)
             Toggle("skip-permissions", isOn: approval == .all ? .constant(false) : $skipPermissions)
                 .toggleStyle(.checkbox)

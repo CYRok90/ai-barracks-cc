@@ -16,6 +16,7 @@ extension WorkspaceModel {
         case .nextAttention: _ = goToNextAttention()
         case .acknowledgeFinished: acknowledgeFinished()
         case .council: isCouncilSheetPresented = true
+        case .learning: isLearningSheetPresented = true
         case .focusNextPane: focusAdjacentPane(1)
         case .focusPreviousPane: focusAdjacentPane(-1)
         case .toggleOutputs: isArtifactPanelVisible.toggle()

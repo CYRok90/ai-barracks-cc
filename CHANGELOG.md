@@ -1,5 +1,14 @@
 # Changelog
 
+## [2.7.0] - 2026-12-16
+
+aib [1.11.0](https://github.com/ai-barracks/ai-barracks/releases/tag/v1.11.0)과 함께: 배럭 기본 스킬 `learning-mode`(정답 대신 질문으로 가르치는 소크라테스식 학습 모드)를 Council처럼 앱에서 바로 시작합니다. 설계는 ai-barracks의 [docs/rfcs/v1.11-default-skills.md](https://github.com/ai-barracks/ai-barracks/blob/main/docs/rfcs/v1.11-default-skills.md) §5.7. 새 기능은 aib 1.11.0이 필요합니다.
+
+- **학습 모드 시작**(⌘⇧L, ⌘K "학습 모드 시작", New Agent 막대 "학습 모드", 에이전트 메뉴): 주제와 에이전트(Claude·Codex)를 고르면 새 칸에서 `aib start <client> '<첫 요청>'`으로 시작합니다. 첫 요청은 클라이언트의 명시 호출 `/learning-mode <주제>`(Claude)·`$learning-mode <주제>`(Codex)라서 처음부터 학습 모드입니다. 주제는 앞뒤 공백을 지우고 줄을 공백 하나로 이어, 따옴표·`$`·백틱·한글이 셸에 풀리지 않고 그대로 갑니다. New Agent 막대와 같은 권한 건너뛰기 설정을 따르고, 실행 전 승인 `all` 배럭의 Codex는 안내 확인 뒤 같은 주제로 이어서 뜹니다. 배럭에 `skills/learning-mode/SKILL.md`가 없으면(aib 1.11 전) 시작이 막히고 "aib 1.11 이상으로 aib sync 하면 쓸 수 있습니다"가 보입니다.
+- **Skills의 기본 스킬 상태**: aib 기본 스킬(council·learning-mode) 위 한 줄이 aib 1.11 `aib sync --dry-run --json`의 `managed_skills`를 따릅니다 — "aib 기본 skill — aib sync가 새 판으로 갱신합니다. 편집하면 그 뒤로는 갱신하지 않습니다", 직접 고친 사본은 "고친 사본 · aib가 갱신하지 않음 — aib 판으로 되돌리려면 파일을 지우고 aib sync". 화면을 열 때·배럭을 바꿀 때·앱에서 저장해 sync한 뒤 dry-run 한 번(아무것도 쓰지 않음). aib 1.10의 JSON도 그대로 읽힙니다.
+- 자체 검사: SK-03a(managed_skills 해석·1.10 JSON 호환·안내 문구, aib 1.11 실제 출력), LM-01a(첫 요청 형식, `aib start` 줄, 셸 한 겹·두 겹 왕복이 바이트 그대로), LM-01b(시작 조건, ⌘⇧L·제목·그룹 — KB-01a가 다른 단축키와 겹치지 않음을 확인), LM-01c(Codex 안내 확인 뒤 첫 요청 유지).
+- **확인 범위**: 첫 요청 형식은 aib 1.11 사전 확인에서 `claude -p '/learning-mode …'`·`codex exec '$learning-mode …'`로 학습 모드가 시작되는 것을 봄(RFC §6.1). 앱 화면의 시트와 실제 칸에서 첫 질문이 뜨는 것은 사람 검사가 남음 — 출시 빌드 검증 결과는 [docs/RELEASE.md](docs/RELEASE.md).
+
 ## [2.6.0] - 2026-12-15
 
 aib 1.10.0(1.9.0 작업 포함)과 함께: 배럭을 만들 때 정한 목적·완료 기준·실행 전 승인이 Claude와 Codex 모두에게 가고, 두 세션에서 같은 교정을 받으면 사용자가 규칙으로 채택합니다. 설계는 ai-barracks의 [docs/rfcs/v1.9-working-style.md](https://github.com/ai-barracks/ai-barracks/blob/main/docs/rfcs/v1.9-working-style.md) §8. 앱은 aib의 JSON을 보여 주고 고른 값을 aib에 넘길 뿐, 배럭 파일을 직접 조립하지 않습니다(CLI와 결과가 같음). 새 기능은 aib 1.10.0이 필요하고(1.9.0은 따로 출시되지 않음), 옛 aib에서는 aib가 "Unknown option"으로 거절한 것을 보고 이전 방식(init + sync)으로 돌아가거나 업데이트를 안내합니다.
