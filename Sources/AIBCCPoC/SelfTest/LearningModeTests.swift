@@ -1,3 +1,4 @@
+import Carbon.HIToolbox
 import Foundation
 
 /// CommandCenter 2.7 with aib 1.11 (ai-barracks docs/rfcs/v1.11-default-skills.md):
@@ -5,7 +6,7 @@ import Foundation
 /// The 1.11 JSON below is real `aib sync --dry-run --json` output, shortened.
 @MainActor
 enum LearningModeTests {
-    static func run() -> [TestResult] { [managedSkills(), firstRequest(), codexGuidanceKeepsTask()] }
+    static func run() -> [TestResult] { [managedSkills(), firstRequest(), codexGuidanceKeepsTask(), startRules()] }
 
     static let sync111 = #"{"schema":1,"kind":"sync","target":"/t/b1","barrack_exists":true,"files":[{"action":"keep","path":"skills/council/SKILL.md"},{"action":"keep","path":"skills/learning-mode/SKILL.md"}],"summary":{"create":0,"update":0,"keep":2},"managed_skills":[{"path":"skills/council/SKILL.md","status":"modified"},{"path":"skills/learning-mode/SKILL.md","status":"current"}],"soul":{"done_criteria":[],"purpose":null},"agent":{"description":"","approval":"risky"},"claude_settings":null,"claude_settings_changed":false,"growth_policy":{"current":"corrections","after":"corrections","update_available":false},"prompt_preview":{"policy_line":"[AIB POLICY] 실행 전 승인: 위험한 작업만","protocol":""}}"#
 
@@ -71,6 +72,32 @@ enum LearningModeTests {
         return .make("LM-01c", "Codex 실행 전 승인 안내 뒤에도 학습 모드 첫 요청 유지",
                      status: ok ? .pass : .fail, cause: .app,
                      evidence: ["task": request.task ?? "nil"], startedAt: start)
+    }
+
+    /// LM-01b: start only in a barrack that has the skill (aib 1.11+) and with a topic;
+    /// ⌘⇧L opens the sheet (ShortcutTests.rules checks it against every other key).
+    static func startRules() -> TestResult {
+        let start = ContinuousClock.now
+        var failures: [String] = []
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("aibcc-lm-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: root) }
+        let skill = root.appendingPathComponent(LearningMode.skillPath)
+        try? FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        if LearningMode.available(barrackPath: root.path) { failures.append("available without the skill") }
+        try? FileManager.default.createDirectory(at: skill.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try? Data("---\nname: learning-mode\n---\n".utf8).write(to: skill)
+        if !LearningMode.available(barrackPath: root.path) { failures.append("not available with the skill") }
+        if LearningMode.canStart(topic: " \n ", barrackSelected: true, available: true) { failures.append("blank topic") }
+        if LearningMode.canStart(topic: "Raft", barrackSelected: false, available: true) { failures.append("no barrack") }
+        if LearningMode.canStart(topic: "Raft", barrackSelected: true, available: false) { failures.append("no skill") }
+        if !LearningMode.canStart(topic: "Raft", barrackSelected: true, available: true) { failures.append("all set") }
+        if ShortcutAction.learning.defaultChord != KeyChord(kVK_ANSI_L, [.command, .shift])
+            || ShortcutAction.learning.title != "학습 모드 시작…" || ShortcutAction.learning.group != .agents {
+            failures.append("shortcut")
+        }
+        return .make("LM-01b", "학습 모드 시작 조건(배럭·learning-mode 스킬·주제) · ⌘⇧L \"학습 모드 시작…\"",
+                     status: failures.isEmpty ? .pass : .fail, cause: .app,
+                     evidence: ["failures": failures.joined(separator: " | ")], startedAt: start)
     }
 
     /// stdout of `/bin/zsh -fc <script>` (no rc files).

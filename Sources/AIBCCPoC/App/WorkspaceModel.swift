@@ -85,6 +85,8 @@ final class WorkspaceModel {
     var destination: Destination = .sessions
     var isNewAgentSheetPresented = false
     var isCouncilSheetPresented = false
+    /// ⌘⇧L: start an agent in learning mode (aib 1.11 default skill).
+    var isLearningSheetPresented = false
     /// v1 System's batch sync (P05).
     var isSyncSheetPresented = false
     var isAddBarrackPresented = false

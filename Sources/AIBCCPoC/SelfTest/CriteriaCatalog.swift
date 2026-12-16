@@ -170,6 +170,7 @@ enum CriteriaCatalog {
         .init(id: "DC-02", title: "SOUL Purpose·Done Criteria, agent.yaml approval 폼 편집", blocking: false, requires: ["DC-02a"]),
         .init(id: "HS-05", title: "기록: Corrections(교정 요지)", blocking: false, requires: ["HS-05a"]),
         .init(id: "HS-06", title: "기록·에이전트 목록: Done·Check 칩", blocking: false, requires: ["HS-06a"]),
+        .init(id: "LM-01", title: "학습 모드 시작(⌘⇧L): 첫 요청 = 명시 호출, 글자 그대로, Codex 안내 뒤 유지, 스킬 없는 배럭은 막음", blocking: false, requires: ["LM-01a", "LM-01b", "LM-01c"]),
         .init(id: "SK-03", title: "Skills: aib 기본 스킬 갱신 상태(aib 1.11 managed_skills, 1.10 JSON 호환)", blocking: false, requires: ["SK-03a"]),
     ]
 

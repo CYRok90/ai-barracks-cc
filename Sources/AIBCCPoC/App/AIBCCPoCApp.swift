@@ -47,7 +47,7 @@ struct AIBCCPoCApp: App {
                 ShortcutMenuItem(action: .palette, workspace: workspace, title: "명령·검색…")
             }
             CommandMenu("에이전트") {
-                ForEach([ShortcutAction.newAgent, .newTerminal, .nextAttention, .acknowledgeFinished, .council]) {
+                ForEach([ShortcutAction.newAgent, .newTerminal, .nextAttention, .acknowledgeFinished, .council, .learning]) {
                     ShortcutMenuItem(action: $0, workspace: workspace)
                 }
                 Divider()
