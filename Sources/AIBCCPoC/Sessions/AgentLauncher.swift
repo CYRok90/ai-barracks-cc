@@ -22,20 +22,24 @@ enum AgentClient: String, CaseIterable, Identifiable, Sendable {
 
 enum AgentLauncher {
     /// nil = a plain login shell (the "터미널" choice). `profile` adds the
-    /// client's model / effort (v1 Provider profiles).
-    static func command(for client: AgentClient, skipPermissions: Bool, profile: ProviderProfile = ProviderProfile()) -> String? {
-        guard let start = start(client, skipPermissions: skipPermissions, profile: profile) else { return nil }
+    /// client's model / effort (v1 Provider profiles); `task` is the first request.
+    static func command(for client: AgentClient, skipPermissions: Bool, profile: ProviderProfile = ProviderProfile(),
+                        task: String? = nil) -> String? {
+        guard let start = start(client, skipPermissions: skipPermissions, profile: profile, task: task) else { return nil }
         // Ghostty execs `command` without a shell: wrap in a login shell
         // (the user's PATH finds aib) and keep the shell after the agent.
         // The user's terminal PATH first (UserShell): the login shell skips ~/.zshrc.
         return "/bin/zsh -lc " + shellQuote(UserShell.pathPrefix + start + "; exec /bin/zsh -l")
     }
 
-    /// The `aib start …` line as the user would type it.
-    static func start(_ client: AgentClient, skipPermissions: Bool, profile: ProviderProfile = ProviderProfile()) -> String? {
+    /// The `aib start …` line as the user would type it. aib passes `task`
+    /// (its second positional argument) to the client as the first request.
+    static func start(_ client: AgentClient, skipPermissions: Bool, profile: ProviderProfile = ProviderProfile(),
+                      task: String? = nil) -> String? {
         guard AgentClient.agents.contains(client) else { return nil }
         return (["aib", "start", client.rawValue] + (skipPermissions ? ["--skip-permissions"] : [])
-            + ProviderProfiles.arguments(profile, for: client).map(shellQuote)).joined(separator: " ")
+            + ProviderProfiles.arguments(profile, for: client).map(shellQuote)
+            + (task.map { [shellQuote($0)] } ?? [])).joined(separator: " ")
     }
 
     /// The launch button's tooltip: the command, and what `approval` does to it.

@@ -5,7 +5,7 @@ import Foundation
 /// The 1.11 JSON below is real `aib sync --dry-run --json` output, shortened.
 @MainActor
 enum LearningModeTests {
-    static func run() -> [TestResult] { [managedSkills()] }
+    static func run() -> [TestResult] { [managedSkills(), firstRequest(), codexGuidanceKeepsTask()] }
 
     static let sync111 = #"{"schema":1,"kind":"sync","target":"/t/b1","barrack_exists":true,"files":[{"action":"keep","path":"skills/council/SKILL.md"},{"action":"keep","path":"skills/learning-mode/SKILL.md"}],"summary":{"create":0,"update":0,"keep":2},"managed_skills":[{"path":"skills/council/SKILL.md","status":"modified"},{"path":"skills/learning-mode/SKILL.md","status":"current"}],"soul":{"done_criteria":[],"purpose":null},"agent":{"description":"","approval":"risky"},"claude_settings":null,"claude_settings_changed":false,"growth_policy":{"current":"corrections","after":"corrections","update_available":false},"prompt_preview":{"policy_line":"[AIB POLICY] 실행 전 승인: 위험한 작업만","protocol":""}}"#
 
@@ -34,5 +34,55 @@ enum LearningModeTests {
         return .make("SK-03a", "aib 1.11 기본 스킬 상태(managed_skills) 해석 · 1.10 JSON 호환 · Skills 안내 문구",
                      status: failures.isEmpty ? .pass : .fail, cause: .app,
                      evidence: ["failures": failures.joined(separator: " | ")], startedAt: start)
+    }
+
+    /// LM-01a: the first request is the client's explicit skill call (RFC v1.11 §6.1 #4)
+    /// and reaches the agent byte for byte through `aib start <client> '<request>'`.
+    static func firstRequest() -> TestResult {
+        let start = ContinuousClock.now
+        var failures: [String] = []
+        let topic = "  Raft 'leader'\n선출  "
+        if LearningMode.firstRequest(topic: topic, client: .claude) != "/learning-mode Raft 'leader' 선출" { failures.append("claude request") }
+        if LearningMode.firstRequest(topic: topic, client: .codex) != "$learning-mode Raft 'leader' 선출" { failures.append("codex request") }
+        let task = "/learning-mode a'b $x `y`"
+        let line = AgentLauncher.start(.claude, skipPermissions: false, task: task) ?? ""
+        if line != "aib start claude '/learning-mode a'\\''b $x `y`'" { failures.append("start line: \(line)") }
+        if AgentLauncher.start(.codex, skipPermissions: false) != "aib start codex" { failures.append("no task changed the line") }
+        if AgentLauncher.command(for: .claude, skipPermissions: true, task: nil) != AgentLauncher.command(for: .claude, skipPermissions: true) {
+            failures.append("nil task changed the command")
+        }
+        for value in ["a'b", "$HOME", "`id`", "학습 모드", "line1\nline2", "$learning-mode 'q' \"x\" \\"] {
+            let once = shellOutput("printf '%s' " + AgentLauncher.shellQuote(value))
+            let twice = shellOutput("/bin/zsh -fc " + AgentLauncher.shellQuote("printf '%s' " + AgentLauncher.shellQuote(value)))
+            if once != value || twice != value { failures.append("round trip \(value.debugDescription): \(once.debugDescription) / \(twice.debugDescription)") }
+        }
+        return .make("LM-01a", "학습 모드 첫 요청 = 클라이언트 명시 호출(/learning-mode·$learning-mode) · aib start 인자로 글자 그대로(따옴표·$·백틱·한글·줄바꿈)",
+                     status: failures.isEmpty ? .pass : .fail, cause: .app,
+                     evidence: ["failures": failures.joined(separator: " | ")], startedAt: start)
+    }
+
+    /// LM-01c: in an `approval: all` barrack Codex waits for the guidance prompt;
+    /// the request survives it.
+    static func codexGuidanceKeepsTask() -> TestResult {
+        let start = ContinuousClock.now
+        let request = CodexGuidance(barrackPath: "/t/b", barrackName: "b", task: "$learning-mode Raft")
+        let plain = CodexGuidance(barrackPath: "/t/b", barrackName: "b")
+        let ok = request.task == "$learning-mode Raft" && plain.task == nil && request != plain
+        return .make("LM-01c", "Codex 실행 전 승인 안내 뒤에도 학습 모드 첫 요청 유지",
+                     status: ok ? .pass : .fail, cause: .app,
+                     evidence: ["task": request.task ?? "nil"], startedAt: start)
+    }
+
+    /// stdout of `/bin/zsh -fc <script>` (no rc files).
+    private static func shellOutput(_ script: String) -> String {
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: "/bin/zsh")
+        process.arguments = ["-fc", script]
+        let pipe = Pipe()
+        process.standardOutput = pipe
+        guard (try? process.run()) != nil else { return "<run failed>" }
+        let data = pipe.fileHandleForReading.readDataToEndOfFile()
+        process.waitUntilExit()
+        return String(decoding: data, as: UTF8.self)
     }
 }
