@@ -7,6 +7,7 @@ aib [1.12.0](https://github.com/ai-barracks/ai-barracks/releases/tag/v1.12.0)과
 - **교차 확인**(History 세션 머리, 목록 줄): Done을 적은 세션에 "교차 확인" 버튼이 생깁니다.
   - 누르면 `aib verify <id>`가 돕니다. 세션을 연 쪽이 아닌 클라이언트(Claude 세션은 Codex, Codex 세션은 Claude)가 도구 없이 기록만 읽고, 기록이 Done을 뒷받침하는지 판정합니다. 결과는 "교차 확인 충족·미충족·불분명" 칩으로 붙고, 마우스를 올리면 요지와 빈 곳이 보입니다.
   - 끝난 세션의 Check가 실패·미실시·없음이면 버튼이 주황입니다.
+  - 판정 뒤에 Done·Check가 바뀌었거나, 진행 중에 본 세션이 그 뒤 끝났으면 칩이 회색 "교차 확인 지남"이 되고 버튼이 주황입니다. 터미널에서 `aib verify`를 돌려도 목록과 상세가 같은 결과를 보여 줍니다.
   - 결과는 배럭 `sessions/.checks/<id>.json`에서 읽습니다. 링크·64KB 초과·다른 세션 것은 무시합니다. 세션 파일은 바뀌지 않습니다.
   - 몇십 초와 토큰이 들어서 자동으로 돌지 않습니다. aib가 1.12 전이면 "aib 1.12.0 이상으로 올리세요"가 뜹니다.
 - **에이전트 모델 표시**(에이전트 목록): 줄마다 "모델: …"을 보여 줍니다.
@@ -18,6 +19,7 @@ aib [1.12.0](https://github.com/ai-barracks/ai-barracks/releases/tag/v1.12.0)과
 - 자체 검사:
   - XC-01a: 교차 확인 기록 읽기 — 정규 파일·크기·schema·세션 일치, 목록은 한 번에.
   - XC-01b: `aib verify --json` 한 줄 해석, 옛 aib, 시간 초과, 버튼 강조 조건.
+  - XC-01c: 교차 확인 신선도 — Done·Check 변경, 진행 중에 본 세션의 종료, 옛 결과(필드 없음)는 지난 것으로 보지 않음.
   - AM-01a: 모델 줄 — 프로필, config.toml 최상위 model, 유효하지 않은 프로필.
   - AM-01b: doctor `models.codex` → 상태 줄·알림, 1.11 JSON 호환.
   - RC-02a: `no_condition` 경고, 옛 aib는 경고 없음.
