@@ -2,7 +2,7 @@
 
 ## [2.8.0] - 2026-12-16
 
-aib [1.12.0](https://github.com/ai-barracks/ai-barracks/releases/tag/v1.12.0)과 함께: Anthropic Institute의 [scaling-agents 보고서](https://www.anthropic.com/institute/scaling-agents)(2026-12-15)에서 가져온 것들입니다. 에이전트가 늘수록 병목은 만들기보다 확인과 조율입니다. 설계는 ai-barracks의 [docs/rfcs/v1.12-agent-team-lessons.md](https://github.com/ai-barracks/ai-barracks/blob/main/docs/rfcs/v1.12-agent-team-lessons.md). 새 기능은 aib 1.12.0이 필요하고, 옛 aib에서는 숨거나 업데이트를 안내합니다.
+aib [1.12.0](https://github.com/ai-barracks/ai-barracks/releases/tag/v1.12.0)과 함께: Anthropic Institute의 [scaling-agents 보고서](https://www.anthropic.com/institute/scaling-agents)(2026-12-15)에서 가져온 것들입니다. 에이전트가 늘수록 병목은 만들기보다 확인과 조율입니다. 설계는 ai-barracks의 [docs/rfcs/v1.12-agent-team-lessons.md](https://github.com/ai-barracks/ai-barracks/blob/main/docs/rfcs/v1.12-agent-team-lessons.md). 새 기능은 aib 1.12.0이 필요하고, 옛 aib에서는 숨거나 업데이트를 안내합니다. **aib 1.12.1 권장**: 1.12.0의 `aib doctor`는 `--version`에 답하지 않는 클라이언트를 끝없이 기다려, 이 맥의 codex가 그랬을 때 모델 확인이 앱의 자식 프로세스 제한(300초)까지 묶였습니다. 1.12.1은 10초에서 끊습니다.
 
 - **교차 확인**(History 세션 머리, 목록 줄): Done을 적은 세션에 "교차 확인" 버튼이 생깁니다.
   - 누르면 `aib verify <id>`가 돕니다. 세션을 연 쪽이 아닌 클라이언트(Claude 세션은 Codex, Codex 세션은 Claude)가 도구 없이 기록만 읽고, 기록이 Done을 뒷받침하는지 판정합니다. 결과는 "교차 확인 충족·미충족·불분명" 칩으로 붙고, 마우스를 올리면 요지와 빈 곳이 보입니다.

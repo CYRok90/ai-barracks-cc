@@ -209,7 +209,7 @@ CommandCenter는 배럭 파일을 직접 읽고, 사람이 고쳐도 되는 파�
 **요구 사항**
 
 - Apple Silicon Mac, macOS 14 이상
-- [`aib`](https://github.com/ai-barracks/ai-barracks) CLI 1.6.0 이상(**1.12.0 권장** — 2.8의 교차 확인·Codex 설정 모델 확인·규칙 적용 조건 경고는 1.12.0부터, 2.7의 학습 모드와 기본 스킬 갱신 상태는 1.11.0부터, 2.6의 배럭 만들기 옵션·등록·Sync 차이·규칙 후보·관련 기록 찾기 스위치는 1.10.0부터(1.9.0은 따로 출시되지 않음, 낮으면 예전 방식), 세션 Done·Check와 RULES 상한은 1.8.0부터, History › Continue 인계 시트는 1.7.0부터, 앱이 터미널과 같은 claude·codex를 찾고 없으면 설치를 묻는 것, Codex hook 전역 설치, `aib update`)과 등록된 배럭 하나 이상. 새 맥에서는 `aib doctor`로 aib가 실행할 claude·codex와 hook 상태를 먼저 확인하세요. 새 aib가 나오면 사이드바의 aib 버전 아래에 업데이트 버튼이 나옵니다
+- [`aib`](https://github.com/ai-barracks/ai-barracks) CLI 1.6.0 이상(**1.12.1 권장** — 2.8의 교차 확인·Codex 설정 모델 확인·규칙 적용 조건 경고는 1.12.0부터(1.12.1은 응답 없는 클라이언트에서 `aib doctor`가 멈추지 않음), 2.7의 학습 모드와 기본 스킬 갱신 상태는 1.11.0부터, 2.6의 배럭 만들기 옵션·등록·Sync 차이·규칙 후보·관련 기록 찾기 스위치는 1.10.0부터(1.9.0은 따로 출시되지 않음, 낮으면 예전 방식), 세션 Done·Check와 RULES 상한은 1.8.0부터, History › Continue 인계 시트는 1.7.0부터, 앱이 터미널과 같은 claude·codex를 찾고 없으면 설치를 묻는 것, Codex hook 전역 설치, `aib update`)과 등록된 배럭 하나 이상. 새 맥에서는 `aib doctor`로 aib가 실행할 claude·codex와 hook 상태를 먼저 확인하세요. 새 aib가 나오면 사이드바의 aib 버전 아래에 업데이트 버튼이 나옵니다
   ```bash
   brew tap ai-barracks/ai-barracks
   brew install ai-barracks/ai-barracks/ai-barracks
