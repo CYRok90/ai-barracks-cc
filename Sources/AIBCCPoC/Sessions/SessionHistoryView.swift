@@ -8,6 +8,8 @@ struct SessionHistoryView: View {
     let barrack: Barrack
     var changes = 0
     @State private var records: [SessionRecord] = []
+    /// aib 1.12 cross-check answers, by session ID (read with the records).
+    @State private var crossChecks: [String: CrossCheck] = [:]
     @State private var status = StatusFilter.all
     @State private var client = "all"
     @State private var query = ""
@@ -37,7 +39,7 @@ struct SessionHistoryView: View {
                 filters
                 List(filtered, selection: $selection) { record in
                     SessionRow(record: record, live: live(for: record), snippet: Self.snippet(record, query: query),
-                               terms: TextSearch.words(query)).tag(record.id)
+                               terms: TextSearch.words(query), cross: crossChecks[record.id]).tag(record.id)
                 }
                 Text("\(filtered.count) / \(records.count)").font(Tokens.Font.meta)
                     .foregroundStyle(Tokens.textTertiary).padding(6)
@@ -45,7 +47,7 @@ struct SessionHistoryView: View {
         } detail: {
             if let detail {
                 SessionDetailView(detail: detail, workspace: workspace, barrack: barrack.path, live: live(for: detail.record),
-                                  terms: TextSearch.words(query))
+                                  terms: TextSearch.words(query), onCrossCheck: { reload() })
                     .id(detail.record.id)
             } else {
                 ContentUnavailableView(filtered.isEmpty ? "표시할 세션이 없습니다" : "세션을 선택하세요", systemImage: "clock.arrow.circlepath")
@@ -181,6 +183,7 @@ struct SessionHistoryView: View {
 
     private func reload() {
         records = SessionRecords.list(barrackPath: barrack.path)
+        crossChecks = CrossCheck.readAll(barrackPath: barrack.path)
     }
 
     /// v1: opening a `done` card acknowledges its run (never a blocked one).
@@ -198,6 +201,7 @@ private struct SessionRow: View {
     let live: LiveSession?
     let snippet: String?
     let terms: [String]
+    var cross: CrossCheck? = nil
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: Tokens.Spacing.s) {
@@ -207,7 +211,7 @@ private struct SessionRow: View {
                     .font(Tokens.Font.body).lineLimit(2)
                 Text("\(record.client) · \(record.started) · \(record.status)")
                     .font(Tokens.Font.meta).foregroundStyle(Tokens.textTertiary).lineLimit(1)
-                DoneCheckChips(check: DoneCheck.read(record.text), ended: record.state != "active")
+                DoneCheckChips(check: DoneCheck.read(record.text), ended: record.state != "active", cross: cross)
                 if let snippet {
                     Text(Highlight.attributed(snippet, terms: terms, find: "", current: nil))
                         .font(Tokens.Font.meta).foregroundStyle(Tokens.teal).lineLimit(1)
@@ -225,6 +229,8 @@ private struct SessionDetailView: View {
     let live: LiveSession?
     /// The list-search words, painted in the record (FD-01).
     let terms: [String]
+    /// A cross-check finished (History re-reads the answers).
+    var onCrossCheck: () -> Void = {}
     @State private var showRaw = false
     @State private var handoff: HandoffTarget?
     @State private var find = FindState()
@@ -273,6 +279,8 @@ private struct SessionDetailView: View {
                     Text(summary).font(Tokens.Font.meta).foregroundStyle(Tokens.textSecondary)
                         .lineLimit(1).truncationMode(.tail).help(summary)
                 }
+                CrossCheckControl(barrack: barrack, sessionID: detail.record.id, check: check,
+                                  ended: detail.record.state != "active", onChange: onCrossCheck)
             }
             if !detail.record.continues.isEmpty && detail.record.continues != "(없음)" {
                 Label("이어받음: \(detail.record.continues)", systemImage: "arrow.turn.down.right")
