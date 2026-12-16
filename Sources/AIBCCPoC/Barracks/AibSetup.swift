@@ -132,6 +132,13 @@ struct AibPreview: Decodable, Equatable, Sendable {
         let updateAvailable: Bool
         enum CodingKeys: String, CodingKey { case current, after, updateAvailable = "update_available" }
     }
+    /// aib 1.11: a default skill's copy in the barrack — missing, current,
+    /// outdated (aib will update it) or modified (aib leaves it alone).
+    struct ManagedSkill: Decodable, Equatable, Sendable {
+        let path: String
+        let status: String
+        var isModified: Bool { status == "modified" }
+    }
     struct Prompt: Decodable, Equatable, Sendable {
         let policyLine: String
         let `protocol`: String
@@ -148,8 +155,10 @@ struct AibPreview: Decodable, Equatable, Sendable {
     let claudeSettingsChanged: Bool
     let growthPolicy: Growth
     let promptPreview: Prompt
+    /// nil before aib 1.11.
+    let managedSkills: [ManagedSkill]?
     enum CodingKeys: String, CodingKey {
-        case kind, target, files, summary, soul, agent
+        case kind, target, files, summary, soul, agent, managedSkills = "managed_skills"
         case barrackExists = "barrack_exists", claudeSettingsChanged = "claude_settings_changed"
         case growthPolicy = "growth_policy", promptPreview = "prompt_preview"
     }
