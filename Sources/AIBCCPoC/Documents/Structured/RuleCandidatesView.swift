@@ -160,7 +160,9 @@ struct RuleCandidatesView: View {
             section("제안 문구") {
                 TextField("", text: $text, axis: .vertical).lineLimit(2...5).textFieldStyle(.roundedBorder)
                 Text("적용 범위: 이 배럭 · 팀 공유 (RULES.md Learned)").font(Tokens.Font.meta).foregroundStyle(Tokens.textTertiary)
-                ForEach(RuleCandidatesClient.warnings(text: text, sources: candidate.sources, budget: candidates.rulesBudget), id: \.self) {
+                ForEach(RuleCandidatesClient.warnings(text: text, sources: candidate.sources, budget: candidates.rulesBudget,
+                                                      noCondition: check?.noCondition ?? (text == candidate.rule ? candidate.noCondition : nil)),
+                        id: \.self) {
                     Label($0, systemImage: "exclamationmark.triangle").font(Tokens.Font.meta).foregroundStyle(Tokens.orange)
                 }
                 if let check, !check.similar.isEmpty, check.similar != candidate.similarRules {
