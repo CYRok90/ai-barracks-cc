@@ -47,7 +47,7 @@ struct SessionHistoryView: View {
         } detail: {
             if let detail {
                 SessionDetailView(detail: detail, workspace: workspace, barrack: barrack.path, live: live(for: detail.record),
-                                  terms: TextSearch.words(query), onCrossCheck: { reload() })
+                                  terms: TextSearch.words(query), cross: crossChecks[detail.record.id], onCrossCheck: { reload() })
                     .id(detail.record.id)
             } else {
                 ContentUnavailableView(filtered.isEmpty ? "표시할 세션이 없습니다" : "세션을 선택하세요", systemImage: "clock.arrow.circlepath")
@@ -211,7 +211,8 @@ private struct SessionRow: View {
                     .font(Tokens.Font.body).lineLimit(2)
                 Text("\(record.client) · \(record.started) · \(record.status)")
                     .font(Tokens.Font.meta).foregroundStyle(Tokens.textTertiary).lineLimit(1)
-                DoneCheckChips(check: DoneCheck.read(record.text), ended: record.state != "active", cross: cross)
+                DoneCheckChips(check: DoneCheck.read(record.text), ended: record.state != "active", cross: cross,
+                               crossStale: cross?.isStale(recordText: record.text) ?? false)
                 if let snippet {
                     Text(Highlight.attributed(snippet, terms: terms, find: "", current: nil))
                         .font(Tokens.Font.meta).foregroundStyle(Tokens.teal).lineLimit(1)
@@ -229,6 +230,9 @@ private struct SessionDetailView: View {
     let live: LiveSession?
     /// The list-search words, painted in the record (FD-01).
     let terms: [String]
+    /// History's cross-check answer for this session: one source, so an
+    /// `aib verify` run from a terminal shows here as it does in the list.
+    var cross: CrossCheck? = nil
     /// A cross-check finished (History re-reads the answers).
     var onCrossCheck: () -> Void = {}
     @State private var showRaw = false
@@ -280,7 +284,8 @@ private struct SessionDetailView: View {
                         .lineLimit(1).truncationMode(.tail).help(summary)
                 }
                 CrossCheckControl(barrack: barrack, sessionID: detail.record.id, check: check,
-                                  ended: detail.record.state != "active", onChange: onCrossCheck)
+                                  ended: detail.record.state != "active", answer: cross,
+                                  stale: cross?.isStale(recordText: detail.raw) ?? false, onChange: onCrossCheck)
             }
             if !detail.record.continues.isEmpty && detail.record.continues != "(없음)" {
                 Label("이어받음: \(detail.record.continues)", systemImage: "arrow.turn.down.right")

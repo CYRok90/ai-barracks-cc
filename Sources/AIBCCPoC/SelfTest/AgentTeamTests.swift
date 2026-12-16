@@ -7,7 +7,7 @@ import Foundation
 @MainActor
 enum AgentTeamTests {
     static func run() async -> [TestResult] {
-        [crossCheckRecords(), await crossCheckClient(), modelLabels(), doctorModels(), ruleConditions()]
+        [crossCheckRecords(), await crossCheckClient(), crossCheckStale(), modelLabels(), doctorModels(), ruleConditions()]
     }
 
     nonisolated static let verify112 = #"{"schema":1,"session_id":"claude-20261216-162856-e88189fa","by":"codex","model":"default","at":"2026-12-16T17:24","status":"completed","done":"d","check":"c → 통과","verdict":"unclear","summary":"기록이 Done을 뒷받침하지 않습니다.","gaps":["자산을 다시 받은 기록이 없음"]}"#
@@ -83,6 +83,30 @@ enum AgentTeamTests {
         if CrossCheckClient.suggested(donePassed, ended: true) || CrossCheckClient.suggested(doneFailed, ended: false) { failures.append("suggest passed/running") }
         if CrossCheckClient.available(noDone) || !CrossCheckClient.available(donePassed) { failures.append("available") }
         return result("XC-01b", "교차 확인 실행: aib verify --json 한 줄 해석·옛 aib 안내·시간 초과, Check 실패·없음이면 버튼 강조", failures, start)
+    }
+
+    /// XC-01c: a verdict on a record that has moved on is shown as stale —
+    /// Done or Check rewritten, or a session read while active that has ended.
+    static func crossCheckStale() -> TestResult {
+        let start = ContinuousClock.now
+        var failures: [String] = []
+        func record(done: String, check: String, status: String) -> String {
+            "# Session: s\n\n- **Client**: Claude Code\n- **Status**: \(status)\n- **Task**: t\n- **Done**: \(done)\n- **Check**: \(check)\n\n## Log\n- [10:00] x\n"
+        }
+        let json = verify112.replacingOccurrences(of: #""status":"completed""#, with: #""status":"active""#)
+        guard let answer = AibJSON.parse(json, as: CrossCheck.self) else { return result("XC-01c", "stale", ["decode"], start) }
+        if answer.done != "d" || answer.check != "c → 통과" || answer.status != "active" { failures.append("fields") }
+        if answer.isStale(recordText: record(done: "d", check: "c → 통과", status: "active")) { failures.append("same record stale") }
+        if !answer.isStale(recordText: record(done: "d 더 넓게", check: "c → 통과", status: "active")) { failures.append("done changed") }
+        if !answer.isStale(recordText: record(done: "d", check: "c → 실패", status: "active")) { failures.append("check changed") }
+        if !answer.isStale(recordText: record(done: "d", check: "c → 통과", status: "completed")) { failures.append("ended since") }
+        if let ended = AibJSON.parse(verify112, as: CrossCheck.self),
+           ended.isStale(recordText: record(done: "d", check: "c → 통과", status: "completed")) { failures.append("ended record stale") }
+        let old = verify112.replacingOccurrences(of: #","status":"completed","done":"d","check":"c → 통과""#, with: "")
+        if let noFields = AibJSON.parse(old, as: CrossCheck.self) {
+            if noFields.isStale(recordText: record(done: "x", check: "y", status: "completed")) { failures.append("no fields stale") }
+        } else { failures.append("no fields decode") }
+        return result("XC-01c", "교차 확인 신선도: 판정 뒤 Done·Check가 바뀌었거나 진행 중에 본 세션이 끝났으면 '다시 필요'", failures, start)
     }
 
     /// AM-01a: the agent list's model line, and config.toml's top-level model.

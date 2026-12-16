@@ -17,7 +17,11 @@ struct CrossCheck: Decodable, Equatable, Sendable {
     let verdict: Verdict
     let summary: String
     let gaps: [String]
-    enum CodingKeys: String, CodingKey { case schema, by, model, at, verdict, summary, gaps, sessionID = "session_id" }
+    /// What the record said when it was read (aib 1.12 writes all three).
+    let done: String?
+    let check: String?
+    let status: String?
+    enum CodingKeys: String, CodingKey { case schema, by, model, at, verdict, summary, gaps, done, check, status, sessionID = "session_id" }
 
     static let directory = "sessions/.checks"
     static let maxBytes = 64 * 1024
@@ -36,6 +40,20 @@ struct CrossCheck: Decodable, Equatable, Sendable {
         let when = at.replacingOccurrences(of: "T", with: " ")
         return (["\(name) 판정 (\(when)): \(summary)"] + gaps.map { "빈 곳: \($0)" }
                 + ["기록만 읽은 판정입니다 — 작업을 다시 실행하지 않았습니다."]).joined(separator: "\n")
+    }
+
+    /// The record moved on since it was read: Done or Check rewritten, or a
+    /// session read while active has ended since. The verdict is then old news.
+    func isStale(recordText: String) -> Bool {
+        let header = DoneCheck.headerLines(recordText)
+        func now(_ name: String) -> String {
+            (DoneCheck.field(name, in: header) ?? "").trimmingCharacters(in: .whitespaces)
+        }
+        func moved(_ kept: String?, _ name: String) -> Bool {
+            kept.map { $0.trimmingCharacters(in: .whitespaces) != now(name) } ?? false
+        }
+        let endedSince = status?.trimmingCharacters(in: .whitespaces) == "active" && now("Status") != "active"
+        return moved(done, "Done") || moved(check, "Check") || endedSince
     }
 
     /// The same session-ID shape aib accepts (no path parts).

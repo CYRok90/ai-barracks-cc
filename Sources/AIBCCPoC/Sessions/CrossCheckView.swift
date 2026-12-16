@@ -8,9 +8,12 @@ struct CrossCheckControl: View {
     let sessionID: String
     let check: DoneCheck
     let ended: Bool
-    /// The run finished: History re-reads the answers for its rows.
+    /// History's answer for this session (it re-reads on file changes).
+    let answer: CrossCheck?
+    /// Done·Check changed or the session ended since that answer.
+    let stale: Bool
+    /// The run finished: History re-reads the answers.
     var onChange: () -> Void = {}
-    @State private var answer: CrossCheck?
     @State private var running = false
     @State private var failure: String?
 
@@ -18,7 +21,7 @@ struct CrossCheckControl: View {
         if CrossCheckClient.available(check) {
             HStack(spacing: Tokens.Spacing.s) {
                 if let answer {
-                    CrossCheckChip(answer: answer)
+                    CrossCheckChip(answer: answer, stale: stale)
                     Text(answer.summary).font(Tokens.Font.meta).foregroundStyle(Tokens.textSecondary)
                         .lineLimit(1).truncationMode(.tail).help(answer.help)
                 }
@@ -28,14 +31,13 @@ struct CrossCheckControl: View {
                 } else {
                     Button(answer == nil ? "교차 확인" : "다시 확인") { Task { await run() } }
                         .controlSize(.small)
-                        .tint(answer == nil && CrossCheckClient.suggested(check, ended: ended) ? Tokens.orange : nil)
+                        .tint(stale || (answer == nil && CrossCheckClient.suggested(check, ended: ended)) ? Tokens.orange : nil)
                         .help("세션을 연 쪽이 아닌 클라이언트(Claude ↔ Codex)가 도구 없이 이 기록만 읽고, 기록이 Done을 뒷받침하는지 판정합니다. 몇십 초와 토큰이 듭니다.")
                 }
                 if let failure {
                     Text(failure).font(Tokens.Font.meta).foregroundStyle(Tokens.red).lineLimit(1).help(failure)
                 }
             }
-            .task(id: sessionID) { answer = CrossCheck.read(barrackPath: barrack, sessionID: sessionID) }
         }
     }
 
@@ -45,7 +47,7 @@ struct CrossCheckControl: View {
         let result = await CrossCheckClient.run(sessionID: sessionID, in: barrack)
         running = false
         switch result {
-        case let .success(value): answer = value; onChange()
+        case .success: onChange()
         case let .failure(error): failure = error.message
         }
     }
@@ -54,9 +56,10 @@ struct CrossCheckControl: View {
 /// One chip in the Done·Check row's style, colored by the verdict.
 struct CrossCheckChip: View {
     let answer: CrossCheck
+    var stale = false
 
     var body: some View {
-        Text(answer.label)
+        Text(stale ? "교차 확인 지남" : answer.label)
             .font(Tokens.Font.meta)
             .foregroundStyle(color)
             .padding(.horizontal, 5)
@@ -64,14 +67,15 @@ struct CrossCheckChip: View {
             .overlay(RoundedRectangle(cornerRadius: 4).strokeBorder(color.opacity(0.5)))
             .lineLimit(1)
             .fixedSize()
-            .help(answer.help)
+            .help(stale ? "판정 뒤에 Done·Check가 바뀌었거나 세션이 끝났습니다 — 다시 확인하세요. 이전 판정: \(answer.help)" : answer.help)
     }
 
     private var color: Color {
+        if stale { return Tokens.textTertiary }
         switch answer.verdict {
-        case .met: Tokens.green
-        case .notMet: Tokens.red
-        case .unclear: Tokens.orange
+        case .met: return Tokens.green
+        case .notMet: return Tokens.red
+        case .unclear: return Tokens.orange
         }
     }
 }
